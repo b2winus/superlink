@@ -4,7 +4,6 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: [manifest.json]
   workflow_dispatch:
 permissions:
   contents: write
