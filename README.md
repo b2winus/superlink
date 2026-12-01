@@ -13,10 +13,22 @@ Developer: Paul Hong
 ---
 
 ## Installation
-- **BRAT:** BRAT plugin → "Add Beta plugin" → `b2winus/superlink`
+SuperLink is available in Obsidian's official **Community plugins** directory.
+
+1. Settings → **Community plugins** → turn off Restricted mode if it's on
+2. **Browse** → search for **SuperLink** → **Install** → **Enable**
+
+Or open [obsidian://show-plugin?id=superlink](obsidian://show-plugin?id=superlink) to go straight to the plugin page. Updates arrive through Settings → Community plugins → **Check for updates**.
+
+Install the same way on iPad and phones. Requires Obsidian 1.7.2 or later.
+
+<details>
+<summary>Other ways (beta versions, manual install)</summary>
+
+- **BRAT** (to try versions before they reach the directory): BRAT plugin → "Add Beta plugin" → `b2winus/superlink`
 - **Manual:** download `main.js`, `manifest.json` and `styles.css` from [Releases](https://github.com/b2winus/superlink/releases), put them in `<vault>/.obsidian/plugins/superlink/`, then turn on **SuperLink** in Settings → Community plugins.
 
-Install the same way with BRAT on iPad and phones. Requires Obsidian 1.7.2 or later.
+</details>
 
 ---
 

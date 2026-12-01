@@ -13,10 +13,22 @@ SuperLink 把你在 Supernote 上读书时做的 Highlight 和 Digest 导入 Obs
 ---
 
 ## 安装
-- **BRAT：** BRAT 插件 → "Add Beta plugin" → `b2winus/superlink`
+SuperLink 已收录在 Obsidian 官方 **第三方插件** 市场中。
+
+1. 设置 → **第三方插件** → 如果开启了安全模式，请先关闭
+2. **浏览** → 搜索 **SuperLink** → **安装** → **启用**
+
+也可以打开 [obsidian://show-plugin?id=superlink](obsidian://show-plugin?id=superlink) 直接进入插件页面。更新可通过 设置 → 第三方插件 → **检查更新** 获取。
+
+在 iPad 和手机上同样安装。需要 Obsidian 1.7.2 或更高版本。
+
+<details>
+<summary>其他安装方式（测试版、手动安装）</summary>
+
+- **BRAT**（想在正式收录前试用新版本时）：BRAT 插件 → "Add Beta plugin" → `b2winus/superlink`
 - **手动：** 从 [Releases](https://github.com/b2winus/superlink/releases) 下载 `main.js`、`manifest.json`、`styles.css`，放进 `<仓库>/.obsidian/plugins/superlink/`，然后在 设置 → 第三方插件 中启用 **SuperLink**。
 
-在 iPad 和手机上同样用 BRAT 安装。需要 Obsidian 1.7.2 或更高版本。
+</details>
 
 ---
 
