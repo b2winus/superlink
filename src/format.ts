@@ -20,11 +20,13 @@ export interface FormatOptions {
 	handwritingLabel: string; // e.g. "손글씨 메모"
 	/** Section heading used in book notes when the setting is empty */
 	hubHeadingDefault: string;
+	/** Tag marking where a highlight came from, without "#" (e.g. "supernote"); "" for none */
+	sourceTag: string;
 }
 
 export const DEFAULT_CUSTOM_TEMPLATE = `> {{text}}
 >
-> — p. {{page}} · {{date}} {{category}}
+> — p. {{page}} · {{date}} {{tag}} {{category}}
 >
 > {{comment}}
 >
@@ -33,11 +35,26 @@ export const DEFAULT_CUSTOM_TEMPLATE = `> {{text}}
 > {{image}}`;
 
 /** Hidden marker placed before every highlight; lets re-imports skip existing ones. */
-export function markerFor(id: string): string {
-	return `%% superlink:${id} %%`;
+/** Short, stable token for a device id (FNV-1a, base 36) — keeps the hidden marker tiny. */
+export function shortId(id: string): string {
+	let h = 0x811c9dc5;
+	for (let i = 0; i < id.length; i++) {
+		h ^= id.charCodeAt(i);
+		h = Math.imul(h, 0x01000193);
+	}
+	return (h >>> 0).toString(36);
 }
 
-export const MARKER_RE = /%% superlink:([^\s%]+) %%/g;
+/**
+ * Hidden marker at the end of a highlight's first line, e.g. "%%sl:1x9k2a%%". Obsidian hides
+ * %% comments %% in Reading view and Live Preview; it lets a re-import skip highlights already here.
+ */
+export function markerFor(id: string): string {
+	return `%%sl:${shortId(id)}%%`;
+}
+
+/** New markers (%%sl:…%%) and the line markers of 0.1–0.7 (%% superlink:<id> %%) */
+export const MARKER_RE = /%%\s?(?:sl|superlink):([^\s%]+)\s?%%/g;
 
 export function existingIds(content: string): Set<string> {
 	const ids = new Set<string>();
@@ -53,7 +70,13 @@ export function categoryTags(categories: string[]): string {
 
 /** True if any of the highlight's ids is already in the note. */
 export function alreadyImported(h: Highlight, ids: Set<string>): boolean {
-	return h.ids.some((id) => ids.has(id));
+	return h.ids.some((id) => ids.has(id) || ids.has(shortId(id)));
+}
+
+/** Puts the marker at the end of the block's first line. */
+function withMarker(block: string, marker: string): string {
+	const nl = block.indexOf("\n");
+	return nl < 0 ? `${block} ${marker}` : `${block.slice(0, nl)} ${marker}${block.slice(nl)}`;
 }
 
 function quoteLines(text: string): string {
@@ -68,6 +91,7 @@ function metaLine(h: Highlight, o: FormatOptions): string {
 	if (o.showPage && h.page !== null) parts.push(`${o.pageLabel} ${h.page}`);
 	if (o.showDate) parts.push(o.formatDate(h.created));
 	let line = parts.join(" · ");
+	if (o.sourceTag) line = (line ? line + " " : "") + `#${o.sourceTag}`;
 	if (o.showCategory && h.categories.length) line = (line ? line + " " : "") + categoryTags(h.categories);
 	return line;
 }
@@ -89,7 +113,7 @@ export function renderHighlight(h: Highlight, imageLink: string, o: FormatOption
 			if (commentText) lines.push(">", quoteLines(commentText));
 			if (hwText) lines.push(">", quoteLines(hwText));
 			if (imageLink) lines.push(">", `> ${imageLink}`);
-			return `${marker}\n${lines.join("\n")}`;
+			return withMarker(lines.join("\n"), marker);
 		}
 		case "blockquote": {
 			const lines = [quoteLines(h.text)];
@@ -97,7 +121,7 @@ export function renderHighlight(h: Highlight, imageLink: string, o: FormatOption
 			if (commentText) lines.push("", commentText);
 			if (hwText) lines.push("", hwText);
 			if (imageLink) lines.push("", imageLink);
-			return `${marker}\n${lines.join("\n")}`;
+			return withMarker(lines.join("\n"), marker);
 		}
 		case "plain": {
 			const lines = [h.text];
@@ -105,7 +129,7 @@ export function renderHighlight(h: Highlight, imageLink: string, o: FormatOption
 			if (commentText) lines.push("", commentText);
 			if (hwText) lines.push("", hwText);
 			if (imageLink) lines.push("", imageLink);
-			return `${marker}\n${lines.join("\n")}`;
+			return withMarker(lines.join("\n"), marker);
 		}
 		case "custom":
 		default: {
@@ -116,6 +140,7 @@ export function renderHighlight(h: Highlight, imageLink: string, o: FormatOption
 				page: h.page !== null ? String(h.page) : "",
 				date: o.formatDate(h.created),
 				category: categoryTags(h.categories),
+				tag: o.sourceTag ? `#${o.sourceTag}` : "",
 				comment: commentText,
 				handwriting: hwText,
 				image: imageLink,
@@ -131,7 +156,7 @@ export function renderHighlight(h: Highlight, imageLink: string, o: FormatOption
 			}
 			// collapse runs of empty quote lines left behind by dropped variables
 			const compact = out.filter((l, i) => !(l === ">" && (i === out.length - 1 || out[i + 1] === ">")));
-			return `${marker}\n${compact.join("\n").trimEnd()}`;
+			return withMarker(compact.join("\n").trimEnd(), marker);
 		}
 	}
 }

@@ -126,6 +126,7 @@ export default class SuperLinkPlugin extends Plugin {
 			commentLabel: t().commentLabel,
 			handwritingLabel: t().handwritingLabel,
 			hubHeadingDefault: t().hubHeadingDefault,
+			sourceTag: this.settings.sourceTag,
 		};
 	}
 

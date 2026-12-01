@@ -1,7 +1,8 @@
 import { App, TFile, normalizePath, moment } from "obsidian";
 import type { Backup, Book, Highlight } from "./snbak";
 import { alreadyImported, existingIds, FormatOptions, renderBookHeader, renderHighlight } from "./format";
-import { appendToSection, candidateFrom, findHub, HubMatch, LEGACY_HUB_HEADINGS, NoteCandidate } from "./hub";
+import { candidateFrom, findHub, HubMatch, LEGACY_HUB_HEADINGS, NoteCandidate } from "./hub";
+import { appendToSubsection, type SectionSpec } from "./highlightsSection";
 import { BookMeta, isbnFromFileName, readEpubMeta } from "./bookMeta";
 import { matchByDevicePath } from "./links";
 import { supernoteRoot } from "./supernoteFolder";
@@ -252,8 +253,14 @@ export class Importer {
 		return path;
 	}
 
-	private hubHeading(): string {
-		return this.settings.hubHeading.trim() || this.fmt.hubHeadingDefault;
+	/** "## Highlights" › "### Supernote" in book notes; older SuperLink sections move into it. */
+	private hubSpec(): SectionSpec {
+		return {
+			top: this.settings.hubHeading.trim() || this.fmt.hubHeadingDefault,
+			sub: this.settings.hubSubheading.trim() || "Supernote",
+			legacy: LEGACY_HUB_HEADINGS,
+			before: ["메모", "Notes", "Memo"],
+		};
 	}
 
 	/** Imports one book into its destination. */
@@ -281,8 +288,8 @@ export class Importer {
 		const today = moment().format("YYYY-MM-DD");
 
 		if (dest.kind === "hub") {
-			const heading = this.hubHeading();
-			await this.app.vault.process(dest.file, (content) => appendToSection(content, heading, body, LEGACY_HUB_HEADINGS));
+			const spec = this.hubSpec();
+			await this.app.vault.process(dest.file, (content) => appendToSubsection(content, spec, body));
 			await this.linkHub(dest.file, book, meta, fresh.length);
 			// Bookdrop: a "to read" book with new Highlights becomes "reading" (Bookdrop's own setting decides).
 			try {

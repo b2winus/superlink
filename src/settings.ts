@@ -17,8 +17,12 @@ export interface SuperLinkSettings {
 	mergeDuplicates: boolean;
 	/** "bookNote": write into the book's Bookdrop note when one is found; "superlink": always stand-alone notes */
 	writeTo: "bookNote" | "superlink";
-	/** Section heading in book notes; empty = "Supernote Highlights" */
+	/** Shared section heading in book notes; empty = "Highlights" */
 	hubHeading: string;
+	/** SuperLink's sub-section inside it; empty = "Supernote" */
+	hubSubheading: string;
+	/** Tag added to every highlight, without "#"; empty = no tag */
+	sourceTag: string;
 	format: HighlightFormat;
 	calloutType: string;
 	calloutFolded: boolean;
@@ -56,6 +60,8 @@ export const DEFAULT_SETTINGS: SuperLinkSettings = {
 	mergeDuplicates: true,
 	writeTo: "bookNote",
 	hubHeading: "",
+	hubSubheading: "",
+	sourceTag: "supernote",
 	format: "callout",
 	calloutType: "quote",
 	calloutFolded: false,
@@ -358,6 +364,27 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 								(v) => (s.hubHeading = v.replace(/^#+\s*/, "").trim()),
 								{ placeholder: t().hubHeadingDefault },
 							),
+					},
+					{
+						name: t().sHubSubheading,
+						desc: t().sHubSubheadingDesc,
+						visible: () => s.writeTo === "bookNote",
+						render: (st) =>
+							this.text(
+								st,
+								() => s.hubSubheading,
+								(v) => (s.hubSubheading = v.replace(/^#+\s*/, "").trim()),
+								{ placeholder: "Supernote" },
+							),
+					},
+					{
+						name: t().sSourceTag,
+						desc: t().sSourceTagDesc,
+						render: (st) =>
+							this.text(st, () => s.sourceTag, (v) => (s.sourceTag = v.replace(/^#+/, "").trim()), {
+								placeholder: "supernote",
+								preview: true,
+							}),
 					},
 					{
 						name: t().sFolder,

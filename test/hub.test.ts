@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { zipSync, strToU8 } from "fflate";
-import { appendToSection, candidateFrom, findHub } from "../src/hub";
+import { candidateFrom, findHub } from "../src/hub";
 import { normalizeIsbn, readEpubMeta, titleKey, isbnFromFileName } from "../src/bookMeta";
 
 test("ISBN normalization", () => {
@@ -58,24 +58,4 @@ test("finds the Bookdrop note: linked > calibre > isbn > exact title; partial ti
 	assert.deepEqual(partial.suggestions.map((s) => s.path), ["Books/소예언서.md"]);
 	const linked = [{ ...notes[2], superlinkKey: "k2" }];
 	assert.equal(findHub("k2", "zzz", null, "", linked).match?.how, "linked");
-});
-
-test("appends inside the SuperLink section only", () => {
-	const note = "---\ntitle: A\n---\n# A\n\n## 인용\n\n> q\n\n## Supernote 하일라이트\n\n%% superlink:1 %%\n> old\n\n## 메모\n\n내 메모\n";
-	const out = appendToSection(note, "Supernote 하일라이트", "%% superlink:2 %%\n> new");
-	assert.equal(out, "---\ntitle: A\n---\n# A\n\n## 인용\n\n> q\n\n## Supernote 하일라이트\n\n%% superlink:1 %%\n> old\n\n%% superlink:2 %%\n> new\n\n## 메모\n\n내 메모\n");
-	const created = appendToSection("# A\n\n## 메모\n\nx\n", "Supernote 하일라이트", "> h");
-	// a new section goes above Bookdrop's memo section (same place ExCalibre uses)
-	assert.equal(created, "# A\n\n## Supernote 하일라이트\n\n> h\n\n## 메모\n\nx\n");
-	const english = appendToSection("# A\n\n## Quotes\n\n## Notes\n", "Supernote Highlights", "> h");
-	assert.equal(english, "# A\n\n## Quotes\n\n## Supernote Highlights\n\n> h\n\n## Notes\n");
-	assert.equal(appendToSection("# A\n", "Supernote Highlights", "> h"), "# A\n\n## Supernote Highlights\n\n> h\n");
-	const fenced = appendToSection("```\n## Supernote 하일라이트\n```\n", "Supernote 하일라이트", "> h");
-	assert.match(fenced, /```\n\n## Supernote 하일라이트\n\n> h\n$/);
-});
-
-test("keeps writing into a section created under an older heading", () => {
-	const note = "# A\n\n## Supernote 하일라이트\n\n> old\n\n## 메모\n";
-	const out = appendToSection(note, "Supernote Highlights", "> new", ["Supernote 하일라이트"]);
-	assert.equal(out, "# A\n\n## Supernote 하일라이트\n\n> old\n\n> new\n\n## 메모\n");
 });
