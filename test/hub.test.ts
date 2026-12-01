@@ -69,3 +69,9 @@ test("appends inside the SuperLink section only", () => {
 	const fenced = appendToSection("```\n## Supernote 하일라이트\n```\n", "Supernote 하일라이트", "> h");
 	assert.match(fenced, /```\n\n## Supernote 하일라이트\n\n> h\n$/);
 });
+
+test("keeps writing into a section created under an older heading", () => {
+	const note = "# A\n\n## Supernote 하일라이트\n\n> old\n\n## 메모\n";
+	const out = appendToSection(note, "Supernote Highlights", "> new", ["Supernote 하일라이트"]);
+	assert.equal(out, "# A\n\n## Supernote 하일라이트\n\n> old\n\n> new\n\n## 메모\n");
+});

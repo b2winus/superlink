@@ -3,7 +3,7 @@
 **이북리더의 밑줄과 손글씨를 옵시디언과 잇는 다리, SuperLink.**
 *Link your Supernote reading to your Obsidian vault: highlights, digests, and handwritten notes in one place.*
 
-Supernote에서 읽은 책의 하일라이트·Digest를 Obsidian 노트로 가져오고, Supernote 노트(.note)를 Obsidian 안에서 펼쳐 볼 수 있게 해 주는 플러그인입니다. Mac·Windows와 iPad·휴대폰에서 모두 쓸 수 있습니다.
+Supernote에서 읽은 책의 Highlight·Digest를 Obsidian 노트로 가져오고, Supernote 노트(.note)를 Obsidian 안에서 펼쳐 볼 수 있게 해 주는 플러그인입니다. Mac·Windows와 iPad·휴대폰에서 모두 쓸 수 있습니다.
 
 개발: Paul Hong
 
@@ -19,7 +19,7 @@ iPad·휴대폰에서도 BRAT으로 똑같이 설치합니다.
 
 ## 시작하기: Supernote 폴더 정하기
 
-SuperLink는 **Supernote 폴더** 하나를 기준으로 움직입니다. Supernote 기기의 `Note`, `Document`, `EXPORT` 폴더가 동기화되는 곳입니다. 노트 목록은 이 폴더에서 만들고, 하일라이트 백업(`.snbak`)도 이 폴더에서 찾습니다.
+SuperLink는 **Supernote 폴더** 하나를 기준으로 움직입니다. Supernote 기기의 `Note`, `Document`, `EXPORT` 폴더가 동기화되는 곳입니다. 노트 목록은 이 폴더에서 만들고, Highlight 백업(`.snbak`)도 이 폴더에서 찾습니다.
 
 설정 → SuperLink → **Supernote 폴더**에서 위치를 고릅니다.
 
@@ -55,11 +55,11 @@ SuperLink는 **Supernote 폴더** 하나를 기준으로 움직입니다. Supern
 ### C. iPad(또는 휴대폰)만 쓸 때
 1. 위치: **보관소 안**, 폴더: 예) `Supernote`
 2. Supernote 파일을 그 폴더에 넣습니다. 예를 들어 파일 앱에서 Supernote Cloud·Dropbox의 파일을 보관소의 `Supernote` 폴더로 복사합니다.
-3. 하일라이트 백업은 이 폴더에 넣어도 되고, 가져올 때 파일 앱에서 직접 골라도 됩니다.
+3. Highlight 백업은 이 폴더에 넣어도 되고, 가져올 때 파일 앱에서 직접 골라도 됩니다.
 
 ---
 
-## 하일라이트·Digest 가져오기
+## Highlight·Digest 가져오기
 
 ### 1. 기기에서 백업 만들기
 1. Supernote: 설정 → **System → Backup and Restore** → 오른쪽 위 메뉴 → **Backup**
@@ -67,14 +67,14 @@ SuperLink는 **Supernote 폴더** 하나를 기준으로 움직입니다. Supern
 3. **EXPORT** 폴더에 `Supernote_날짜.snbak`이 생깁니다. 동기화를 켜 두었다면 Supernote 폴더로 자동으로 넘어옵니다.
 
 ### 2. Obsidian에서 가져오기
-- 리본의 책 아이콘 또는 명령어 **"Supernote 백업(.snbak)에서 하일라이트 가져오기"**
+- 리본의 책 아이콘 또는 명령어 **"Supernote 백업(.snbak)에서 Highlight 가져오기"**
   - **찾은 백업** 목록에 Supernote 폴더와 보관소의 백업이 최신순으로 나옵니다. "가져오기"를 누르세요.
   - 목록에 없으면 **".snbak 파일 선택…"**으로 아무 곳의 파일이나 고릅니다 (iPad에서는 파일 앱이 열림).
 - 명령어 **"가장 최근 백업에서 가져오기"**는 가장 새 백업을 바로 엽니다.
-- 책 목록에서 책별 하일라이트 수와 **새 항목 수**를 보고, 가져올 책을 고른 뒤 가져옵니다.
+- 책 목록에서 책별 Highlight 수와 **새 항목 수**를 보고, 가져올 책을 고른 뒤 가져옵니다.
 
-### 하일라이트가 들어가는 곳: Bookdrop 책 노트
-[Bookdrop](https://github.com/b2winus/bookdrop)으로 만든 책 노트가 있으면, 하일라이트는 **그 책 노트의 `## Supernote 하일라이트` 섹션**에 들어갑니다. 책 정보·독서 기록·인용·하일라이트가 한 노트에 모입니다.
+### Highlight가 들어가는 곳: Bookdrop 책 노트
+[Bookdrop](https://github.com/b2winus/bookdrop)으로 만든 책 노트가 있으면, Highlight는 **그 책 노트의 `## Supernote Highlights` 섹션**에 들어갑니다. 책 정보·독서 기록·인용·Highlight가 한 노트에 모입니다.
 
 책 노트는 이 순서로 찾습니다.
 1. 이미 연결된 노트 (`superlink_book` 속성)
@@ -85,22 +85,22 @@ SuperLink는 **Supernote 폴더** 하나를 기준으로 움직입니다. Supern
 - Calibre ID와 ISBN은 Supernote 폴더(또는 보관소)에 있는 **실제 EPUB 파일**에서 읽습니다. Supernote 폴더에 `Document` 폴더가 동기화되어 있어야 합니다.
 - 제목이 비슷하기만 한 노트는 자동으로 쓰지 않고 "책 노트 ‘…’일까요? [연결]"로 물어봅니다.
 - 가져오기 창에서 책마다 들어갈 곳(→ 책 노트 이름과 찾은 방법)이 보이고, **바꾸기…**로 다른 책 노트, 별도 SuperLink 노트, 가져오지 않기 중에서 고를 수 있습니다.
-- SuperLink는 그 섹션 안에만 쓰고, 노트의 나머지(인용·메모·Bookdrop 속성)는 건드리지 않습니다. 속성은 `superlink_book`, `highlights_supernote`(하일라이트 수)만 쓰고, 노트에 `calibre_uuid`가 없으면 채워 둡니다.
-- 책 노트가 없는 책은 지금처럼 하일라이트 폴더에 **SuperLink 노트**를 따로 만듭니다 (EPUB에서 읽은 저자·ISBN·Calibre ID도 함께 저장).
-- 설정 → **하일라이트를 넣을 곳**에서 "항상 별도의 SuperLink 노트에"로 바꿀 수 있고, 섹션 제목도 바꿀 수 있습니다.
-- 예전에 SuperLink 노트로 가져온 책이 Bookdrop 노트와 연결되면, 하일라이트 전체가 책 노트로 새로 들어갑니다. 예전 SuperLink 노트는 지우지 않으니 확인 후 직접 지워 주세요.
+- SuperLink는 그 섹션 안에만 쓰고, 노트의 나머지(인용·메모·Bookdrop 속성)는 건드리지 않습니다. 속성은 `superlink_book`, `highlights_supernote`(Highlight 수)만 쓰고, 노트에 `calibre_uuid`가 없으면 채워 둡니다.
+- 책 노트가 없는 책은 지금처럼 Highlight 폴더에 **SuperLink 노트**를 따로 만듭니다 (EPUB에서 읽은 저자·ISBN·Calibre ID도 함께 저장).
+- 설정 → **Highlight를 넣을 곳**에서 "항상 별도의 SuperLink 노트에"로 바꿀 수 있고, 섹션 제목도 바꿀 수 있습니다.
+- 예전에 SuperLink 노트로 가져온 책이 Bookdrop 노트와 연결되면, Highlight 전체가 책 노트로 새로 들어갑니다. 예전 SuperLink 노트는 지우지 않으니 확인 후 직접 지워 주세요.
 
 ### 가져오면 이렇게 됩니다
-- **다시 가져오기:** 이미 가져온 하일라이트는 건너뛰고 새 것만 붙입니다. 노트 이름을 바꾸거나 옮겨도 `superlink_book` 속성으로 찾아갑니다.
-- **중복 합치기:** 기기가 같은 문장을 두 번 저장한 경우(페이지가 있는 하일라이트 + Digest 카테고리 사본) 하나로 합쳐 페이지와 카테고리를 모두 살립니다.
+- **다시 가져오기:** 이미 가져온 Highlight는 건너뛰고 새 것만 붙입니다. 노트 이름을 바꾸거나 옮겨도 `superlink_book` 속성으로 찾아갑니다.
+- **중복 합치기:** 기기가 같은 문장을 두 번 저장한 경우(페이지가 있는 Highlight + Digest 카테고리 사본) 하나로 합쳐 페이지와 카테고리를 모두 살립니다.
 - **Digest 카테고리**는 `#supernote/카테고리` 태그로 붙습니다.
 - **손글씨 메모**는 이미지 / 텍스트(OCR) / 이미지+텍스트 중 고를 수 있습니다.
   - 이미지는 글씨 부분만 잘라 저장해 장당 약 10KB입니다.
   - 텍스트 인식: **Apple 텍스트 인식**(macOS 13+, 무료·오프라인, Mac 전용) 또는 **Claude API**(Anthropic API 키 필요, 모든 기기, 한국어 손글씨에 가장 정확).
   - 읽지 못한 메모는 이미지로 남깁니다. 설정의 **인식 테스트**로 엔진을 미리 확인하세요.
-- 각 하일라이트 앞의 `%% superlink:… %%`는 읽기 모드에서 보이지 않는 표시로, 중복을 막는 데 쓰입니다. 지우지 마세요.
+- 각 Highlight 앞의 `%% superlink:… %%`는 읽기 모드에서 보이지 않는 표시로, 중복을 막는 데 쓰입니다. 지우지 마세요.
 
-### 하일라이트 형식 (설정에서 선택)
+### Highlight 형식 (설정에서 선택)
 | 형식 | 모양 |
 |---|---|
 | 콜아웃 | `> [!quote] p. 17 · 2025-03-18` + 본문 (콜아웃 종류·접기 선택) |

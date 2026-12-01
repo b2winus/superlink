@@ -16,7 +16,7 @@ export interface SuperLinkSettings {
 	mergeDuplicates: boolean;
 	/** "bookNote": write into the book's Bookdrop note when one is found; "superlink": always stand-alone notes */
 	writeTo: "bookNote" | "superlink";
-	/** Section heading in book notes; empty = "Supernote 하일라이트" / "Supernote highlights" */
+	/** Section heading in book notes; empty = "Supernote Highlights" */
 	hubHeading: string;
 	format: HighlightFormat;
 	calloutType: string;

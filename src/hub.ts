@@ -4,6 +4,9 @@
 
 import { normalizeIsbn, titleKey, type BookMeta } from "./bookMeta";
 
+/** Section names used by earlier versions; content keeps going into an existing one. */
+export const LEGACY_HUB_HEADINGS = ["Supernote 하일라이트", "Supernote highlights"];
+
 export interface NoteCandidate<F = unknown> {
 	file: F;
 	path: string;
@@ -101,16 +104,16 @@ export function findHub<F>(
  * Inserts `block` at the end of the `## heading` section (before the next heading of level 1–2),
  * creating the section at the end of the note when missing. Text outside the section is untouched.
  */
-export function appendToSection(content: string, heading: string, block: string): string {
+export function appendToSection(content: string, heading: string, block: string, aliases: string[] = []): string {
 	const lines = content.split("\n");
-	const target = heading.trim().toLowerCase();
+	const targets = [heading, ...aliases].map((h) => h.trim().toLowerCase());
 	let start = -1;
 	let inCode = false;
 	for (let i = 0; i < lines.length; i++) {
 		if (/^\s*(```|~~~)/.test(lines[i])) inCode = !inCode;
 		if (inCode) continue;
 		const m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(lines[i]);
-		if (m && m[1].length === 2 && m[2].trim().toLowerCase() === target) {
+		if (m && m[1].length === 2 && targets.includes(m[2].trim().toLowerCase())) {
 			start = i;
 			break;
 		}

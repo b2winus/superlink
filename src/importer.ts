@@ -1,7 +1,7 @@
 import { App, Platform, TFile, normalizePath, moment } from "obsidian";
 import type { Backup, Book, Highlight } from "./snbak";
 import { alreadyImported, existingIds, FormatOptions, renderBookHeader, renderHighlight } from "./format";
-import { appendToSection, candidateFrom, findHub, HubMatch, NoteCandidate } from "./hub";
+import { appendToSection, candidateFrom, findHub, HubMatch, LEGACY_HUB_HEADINGS, NoteCandidate } from "./hub";
 import { BookMeta, isbnFromFileName, readEpubMeta } from "./bookMeta";
 import { matchByDevicePath } from "./links";
 import { supernoteRoot } from "./supernoteFolder";
@@ -246,7 +246,7 @@ export class Importer {
 
 		if (dest.kind === "hub") {
 			const heading = this.hubHeading();
-			await this.app.vault.process(dest.file, (content) => appendToSection(content, heading, body));
+			await this.app.vault.process(dest.file, (content) => appendToSection(content, heading, body, LEGACY_HUB_HEADINGS));
 			await this.linkHub(dest.file, book, meta, fresh.length);
 			return { added: fresh.length, created: false, hub: true };
 		}
