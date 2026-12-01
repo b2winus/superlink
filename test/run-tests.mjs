@@ -12,6 +12,8 @@ for (const t of tests) {
 		entryPoints: [`test/${t}`], bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error",
 		alias: { obsidian: "./test/obsidian-mock.ts" },
 		external: ["sql.js", "fs-extra", "pdf-lib", "@pdf-lib/fontkit"],
+		// plugin code uses require("fs") on desktop; give the ESM test bundle a require()
+		banner: { js: 'import { createRequire as __cr } from "module"; const require = __cr(import.meta.url);' },
 	});
 	outs.push(out);
 }

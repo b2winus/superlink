@@ -3,6 +3,8 @@ import type SuperLinkPlugin from "./main";
 import { Backup, Book, parseSnbak } from "./snbak";
 import { Importer } from "./importer";
 import { t } from "./i18n";
+import { findBackups } from "./supernoteFolder";
+import { moment } from "obsidian";
 
 /** Reads a file by absolute path (desktop only). */
 export function readLocalFile(path: string): Uint8Array {
@@ -47,7 +49,37 @@ export class ImportModal extends Modal {
 		contentEl.empty();
 		contentEl.createEl("p", { text: t().howToBackup, cls: "setting-item-description" });
 
-		const input = contentEl.createEl("input", { attr: { type: "file", accept: ".snbak,.zip" } });
+		// backups found in the Supernote folder / vault, newest first
+		const found = findBackups(this.app, this.plugin.settings);
+		if (found.length) {
+			contentEl.createEl("h6", { text: t().foundBackups });
+			const list = contentEl.createDiv("superlink-backup-list");
+			for (const b of found.slice(0, 8)) {
+				const row = list.createDiv("superlink-backup-row");
+				const info = row.createDiv("superlink-book-info");
+				info.createDiv({ text: b.name, cls: "superlink-book-title" });
+				info.createDiv({
+					text: `${moment(b.mtime).format("YYYY-MM-DD HH:mm")} · ${b.kind === "vault" ? b.path : t().folderBadge}`,
+					cls: "superlink-book-sub",
+				});
+				const btn = row.createEl("button", { text: t().useThisBackup });
+				if (b === found[0]) btn.addClass("mod-cta");
+				btn.onclick = async () => {
+					try {
+						await this.load(await b.read());
+					} catch (e) {
+						new Notice(`${t().errorRead}: ${(e as Error).message}`);
+					}
+				};
+			}
+		} else {
+			contentEl.createEl("p", { text: t().noBackupsFound, cls: "setting-item-description" });
+		}
+
+		// any file via the system picker. iOS/Android grey out unknown extensions when `accept`
+		// is set, so only filter on desktop.
+		const input = contentEl.createEl("input", { attr: { type: "file" } });
+		if (Platform.isDesktopApp) input.setAttr("accept", ".snbak,.zip");
 		input.style.display = "none";
 		input.addEventListener("change", async () => {
 			const file = input.files?.[0];
@@ -59,22 +91,9 @@ export class ImportModal extends Modal {
 			}
 			await this.load(new Uint8Array(await file.arrayBuffer()));
 		});
-
-		const s = new Setting(contentEl);
-		s.addButton((b) => b.setButtonText(t().chooseFile).setCta().onClick(() => input.click()));
-		const last = this.plugin.settings.backupPath;
-		if (Platform.isDesktopApp && last) {
-			s.setDesc(last);
-			s.addButton((b) =>
-				b.setButtonText(t().useLastFile).onClick(async () => {
-					try {
-						await this.load(readLocalFile(last));
-					} catch (e) {
-						new Notice(`${t().errorRead}: ${(e as Error).message}`);
-					}
-				}),
-			);
-		}
+		new Setting(contentEl)
+			.setDesc(t().pickAnyFile)
+			.addButton((b) => b.setButtonText(t().chooseFile).onClick(() => input.click()));
 	}
 
 	private async load(bytes: Uint8Array): Promise<void> {

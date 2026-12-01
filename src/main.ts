@@ -2,7 +2,9 @@ import { MarkdownView, Notice, Platform, Plugin, TFile, WorkspaceLeaf, moment } 
 import { DEFAULT_SETTINGS, SuperLinkSettings, SuperLinkSettingTab } from "./settings";
 import { setLanguage, t } from "./i18n";
 import type { FormatOptions } from "./format";
-import { ImportModal, readLocalFile } from "./importModal";
+import { ImportModal } from "./importModal";
+import { findBackups } from "./supernoteFolder";
+import { mirrorAvailable, mirrorToVault } from "./mirror";
 import { SuperLinkNoteListView, VIEW_TYPE_SUPERLINK_LIST } from "./noteList";
 import { NoteLink, baseNameOf, matchByDevicePath } from "./links";
 
@@ -70,7 +72,7 @@ export default class SuperLinkPlugin extends Plugin {
 		this.addCommand({
 			id: "reimport-last-snbak",
 			name: t().cmdImportLast,
-			callback: () => this.reimportLast(),
+			callback: () => void this.reimportLast(),
 		});
 
 		this.addCommand({
@@ -92,6 +94,18 @@ export default class SuperLinkPlugin extends Plugin {
 			}),
 		);
 
+		this.addCommand({
+			id: "mirror-supernote-folder",
+			name: t().cmdMirror,
+			checkCallback: (checking) => {
+				if (!mirrorAvailable(this.settings)) return false;
+				if (!checking) void this.runMirror(true);
+				return true;
+			},
+		});
+		this.app.workspace.onLayoutReady(() => void this.runMirror(false));
+		this.registerInterval(window.setInterval(() => void this.runMirror(false), 5 * 60 * 1000));
+
 		this.addSettingTab(new SuperLinkSettingTab(this.app, this));
 	}
 
@@ -112,19 +126,36 @@ export default class SuperLinkPlugin extends Plugin {
 		};
 	}
 
-	private reimportLast(): void {
-		if (!Platform.isDesktopApp) {
-			new Notice(t().desktopOnlyPath);
+	private mirroring = false;
+
+	/** Copies new/changed Supernote files from the external folder into the vault (desktop). */
+	async runMirror(manual: boolean): Promise<void> {
+		if (this.mirroring) return;
+		if (!mirrorAvailable(this.settings) || (!manual && !this.settings.mirrorToVault)) {
+			if (manual) new Notice(t().mirrorUnavailable);
 			return;
 		}
-		const path = this.settings.backupPath;
-		if (!path) {
+		this.mirroring = true;
+		try {
+			const r = await mirrorToVault(this.app, this.settings, this.settings.mirrorManifest);
+			if (r.copied || r.updated) await this.saveSettings();
+			if (manual || r.copied || r.updated) new Notice(t().mirrorDone(r.copied, r.updated, r.errors));
+			if (r.copied || r.updated) this.refreshNoteLists();
+		} finally {
+			this.mirroring = false;
+		}
+	}
+
+	/** Imports the newest backup found in the Supernote folder (or the last chosen file). */
+	private async reimportLast(): Promise<void> {
+		const latest = findBackups(this.app, this.settings)[0];
+		if (!latest) {
 			new Notice(t().noLastFile);
 			new ImportModal(this.app, this).open();
 			return;
 		}
 		try {
-			new ImportModal(this.app, this, readLocalFile(path)).open();
+			new ImportModal(this.app, this, await latest.read()).open();
 		} catch (e) {
 			new Notice(`${t().errorRead}: ${(e as Error).message}`);
 		}
@@ -213,7 +244,10 @@ export default class SuperLinkPlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const data = (await this.loadData()) ?? {};
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
+		// before 0.5.0 there was only an external folder; keep using it
+		if (data.supernoteLocation === undefined && data.noteFolder) this.settings.supernoteLocation = "external";
 	}
 
 	async saveSettings(): Promise<void> {

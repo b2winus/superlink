@@ -1,6 +1,7 @@
 import { App, Notice, Platform, PluginSettingTab, Setting, moment } from "obsidian";
 import { FolderSuggest, PathSuggest } from "./suggest";
 import { OcrEngine, appleOcrAvailable, recognize } from "./ocr";
+import { vaultFolderExists } from "./supernoteFolder";
 import type SuperLinkPlugin from "./main";
 import { DEFAULT_CUSTOM_TEMPLATE, HighlightFormat, renderHighlight } from "./format";
 import { Lang, setLanguage, t } from "./i18n";
@@ -21,7 +22,14 @@ export interface SuperLinkSettings {
 	showDate: boolean;
 	showCategory: boolean;
 	dateFormat: string;
+	/** Where synced Supernote data lives: a vault folder (all devices) or an external folder (desktop) */
+	supernoteLocation: "vault" | "external";
+	supernoteVaultFolder: string;
+	/** external absolute path (desktop only) */
 	noteFolder: string;
+	/** desktop: copy .note/.snbak from the external folder into the vault folder for other devices */
+	mirrorToVault: boolean;
+	mirrorManifest: Record<string, number>;
 	registerNoteExtension: boolean;
 	viewerShowSidebar: boolean;
 	viewerInvert: "auto" | "on" | "off";
@@ -49,7 +57,11 @@ export const DEFAULT_SETTINGS: SuperLinkSettings = {
 	showDate: true,
 	showCategory: true,
 	dateFormat: "YYYY-MM-DD",
+	supernoteLocation: "vault",
+	supernoteVaultFolder: "Supernote",
 	noteFolder: "",
+	mirrorToVault: false,
+	mirrorManifest: {},
 	registerNoteExtension: false,
 	viewerShowSidebar: true,
 	viewerInvert: "auto",
@@ -117,6 +129,69 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 						this.display();
 					}),
 			);
+
+		// ---- Supernote folder (shared by import and viewer)
+		new Setting(containerEl).setName(t().sSupernoteFolder).setHeading();
+		containerEl.createEl("p", { text: t().sSupernoteFolderIntro, cls: "setting-item-description" });
+		new Setting(containerEl)
+			.setName(t().sLocation)
+			.setDesc(t().sLocationDesc)
+			.addDropdown((d) =>
+				d
+					.addOptions({ vault: t().locVault, external: t().locExternal })
+					.setValue(s.supernoteLocation)
+					.onChange(async (v) => {
+						s.supernoteLocation = v as SuperLinkSettings["supernoteLocation"];
+						await save();
+						this.plugin.refreshNoteLists();
+						this.display();
+					}),
+			);
+		const vaultFolderSetting = new Setting(containerEl)
+			.setName(t().sVaultFolder)
+			.setDesc(s.supernoteLocation === "vault" ? t().sVaultFolderDesc : t().sVaultFolderFallbackDesc)
+			.addText((tx) => {
+				const set = async (v: string) => {
+					s.supernoteVaultFolder = v.trim().replace(/\/+$/, "");
+					await save();
+					this.plugin.refreshNoteLists();
+				};
+				tx.setPlaceholder("Supernote").setValue(s.supernoteVaultFolder).onChange(set);
+				new FolderSuggest(this.app, tx.inputEl, (v) => void set(v));
+			});
+		if (s.supernoteVaultFolder && !vaultFolderExists(this.app, s.supernoteVaultFolder)) {
+			vaultFolderSetting.descEl.createDiv({ text: t().folderMissing, cls: "superlink-warning" });
+		}
+		if (s.supernoteLocation === "external") {
+			if (Platform.isDesktopApp) {
+				new Setting(containerEl)
+					.setName(t().sNoteFolder)
+					.setDesc(t().sNoteFolderDesc)
+					.addText((tx) => {
+						tx.inputEl.style.width = "100%";
+						const set = async (v: string) => {
+							s.noteFolder = v.trim().replace(/[\\/]+$/, "");
+							await save();
+							this.plugin.refreshNoteLists();
+						};
+						tx.setPlaceholder("/Users/me/Dropbox/Supernote").setValue(s.noteFolder).onChange(set);
+						new PathSuggest(this.app, tx.inputEl, (v) => void set(v));
+					});
+				new Setting(containerEl)
+					.setName(t().sMirror)
+					.setDesc(t().sMirrorDesc)
+					.addToggle((tg) =>
+						tg.setValue(s.mirrorToVault).onChange(async (v) => {
+							s.mirrorToVault = v;
+							await save();
+							if (v) void this.plugin.runMirror(true);
+						}),
+					)
+					.addButton((b) => b.setButtonText(t().mirrorNow).onClick(() => void this.plugin.runMirror(true)));
+			} else {
+				containerEl.createEl("p", { text: t().externalOnMobile, cls: "superlink-warning" });
+			}
+		}
 
 		new Setting(containerEl).setName(t().sImport).setHeading();
 
@@ -357,21 +432,6 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 
 		// ---- viewer
 		new Setting(containerEl).setName(t().sViewer).setHeading();
-		if (Platform.isDesktopApp) {
-			new Setting(containerEl)
-				.setName(t().sNoteFolder)
-				.setDesc(t().sNoteFolderDesc)
-				.addText((tx) => {
-					tx.inputEl.style.width = "100%";
-					const set = async (v: string) => {
-						s.noteFolder = v.trim().replace(/[\\/]+$/, "");
-						await save();
-						this.plugin.refreshNoteLists();
-					};
-					tx.setPlaceholder("/Users/me/Supernote/Note").setValue(s.noteFolder).onChange(set);
-					new PathSuggest(this.app, tx.inputEl, (v) => void set(v));
-				});
-		}
 		new Setting(containerEl)
 			.setName(t().sViewerSide)
 			.addToggle((tg) => tg.setValue(s.viewerShowSidebar).onChange(async (v) => ((s.viewerShowSidebar = v), await save())));

@@ -17,6 +17,7 @@ export function makeApp() {
     createFolder: async (p: string) => { objs.set(p, new TFolder(p)); },
     create: async (p: string, c: string) => { if (objs.has(p)) throw new Error("exists " + p); const f = new TFile(p); objs.set(p, f); files.set(p, c); return f; },
     createBinary: async (p: string, c: ArrayBuffer) => { const f = new TFile(p); objs.set(p, f); files.set(p, c); return f; },
+    modifyBinary: async (f: TFile, c: ArrayBuffer) => { files.set(f.path, c); },
     read: async (f: TFile) => files.get(f.path) as string,
     cachedRead: async (f: TFile) => files.get(f.path) as string,
     process: async (f: TFile, fn: (s: string) => string) => { files.set(f.path, fn(files.get(f.path) as string)); },

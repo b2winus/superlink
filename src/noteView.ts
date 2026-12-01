@@ -18,6 +18,7 @@ import { extractLinks, NoteLink, pageForId } from "./links";
 import { t } from "./i18n";
 import { readLocalFile } from "./importModal";
 import type SuperLinkPlugin from "./main";
+import { inVaultFolder, supernoteRoot } from "./supernoteFolder";
 
 export const VIEW_TYPE_SUPERLINK = "superlink-note-view";
 export const VIEW_TYPE_SUPERLINK_FILE = "superlink-note-file";
@@ -751,6 +752,8 @@ export class SuperLinkNoteFileView extends FileView {
 
 export interface NoteItem {
 	source: NoteSource;
+	/** "supernote" = inside the Supernote folder; "vault" = elsewhere in the vault */
+	group: "supernote" | "vault";
 	/** path relative to its root, for display */
 	label: string;
 	mtime: number;
@@ -782,7 +785,12 @@ export function listLocalNotes(root: string): NoteItem[] {
 				} catch {
 					/* ignore */
 				}
-				out.push({ source: { kind: "fs", path: full }, label: nodePath.relative(root, full).normalize("NFC"), mtime });
+				out.push({
+					source: { kind: "fs", path: full },
+					group: "supernote",
+					label: nodePath.relative(root, full).normalize("NFC"),
+					mtime,
+				});
 			}
 		}
 	};
@@ -791,11 +799,25 @@ export function listLocalNotes(root: string): NoteItem[] {
 }
 
 export function collectNotes(plugin: SuperLinkPlugin): NoteItem[] {
+	const root = supernoteRoot(plugin.settings);
+	const vaultRoot = root?.kind === "vault" ? root.path : null;
+	// when reading the external folder, the vault folder only holds mirrored copies: don't list twice
+	const mirrorFolder = root?.kind === "fs" && plugin.settings.mirrorToVault ? plugin.settings.supernoteVaultFolder : null;
 	const vaultNotes: NoteItem[] = plugin.app.vault
 		.getFiles()
 		.filter((f) => f.extension.toLowerCase() === "note")
-		.map((f) => ({ source: { kind: "vault", path: f.path }, label: f.path, mtime: f.stat.mtime }));
-	return [...vaultNotes, ...listLocalNotes(plugin.settings.noteFolder)];
+		.filter((f) => !mirrorFolder || !inVaultFolder(f.path, mirrorFolder))
+		.map((f) => {
+			const inRoot = vaultRoot !== null && inVaultFolder(f.path, vaultRoot);
+			return {
+				source: { kind: "vault" as const, path: f.path },
+				group: inRoot ? ("supernote" as const) : ("vault" as const),
+				label: inRoot ? f.path.slice(vaultRoot!.length + 1) : f.path,
+				mtime: f.stat.mtime,
+			};
+		});
+	const external = root?.kind === "fs" ? listLocalNotes(root.path) : [];
+	return [...external, ...vaultNotes];
 }
 
 export class NotePickerModal extends FuzzySuggestModal<NoteItem> {
@@ -812,7 +834,7 @@ export class NotePickerModal extends FuzzySuggestModal<NoteItem> {
 	renderSuggestion(match: { item: NoteItem }, el: HTMLElement): void {
 		el.createSpan({ text: match.item.label });
 		el.createSpan({
-			text: match.item.source.kind === "vault" ? t().vaultBadge : t().folderBadge,
+			text: match.item.group === "vault" ? t().vaultBadge : t().folderBadge,
 			cls: "superlink-badge",
 		});
 	}

@@ -94,8 +94,8 @@ export class SuperLinkNoteListView extends ItemView {
 		}
 
 		const groups: [string, NoteItem[]][] = [
-			[t().groupVault, items.filter((i) => i.source.kind === "vault")],
-			[t().groupFolder, items.filter((i) => i.source.kind === "fs")],
+			[t().groupFolder, items.filter((i) => i.group === "supernote")],
+			[t().groupVault, items.filter((i) => i.group === "vault")],
 		];
 		for (const [title, group] of groups) {
 			if (!group.length) continue;

@@ -3,7 +3,7 @@ import { moment } from "obsidian";
 const en = {
 	// commands
 	cmdImport: "Import highlights from Supernote backup (.snbak)",
-	cmdImportLast: "Re-import from last backup file",
+	cmdImportLast: "Import the newest backup",
 	cmdOpenNote: "Open Supernote note in split pane",
 	menuOpenInViewer: "Open in SuperLink viewer",
 	ribbonImport: "SuperLink: import Supernote highlights",
@@ -28,7 +28,7 @@ const en = {
 		`SuperLink: ${added} highlight(s) imported (${created} new note(s), ${updated} updated).`,
 	errorRead: "Could not read the backup file",
 	desktopOnlyPath: "Reading a file by path is only available on desktop. Use “Choose .snbak file…” instead.",
-	noLastFile: "No backup path is set. Set one in SuperLink settings or choose a file.",
+	noLastFile: "No backup (.snbak) found in the Supernote folder or the vault. Choose a file.",
 
 	// viewer
 	viewerTitle: "Supernote",
@@ -56,7 +56,7 @@ const en = {
 	sAttachDesc: "Handwritten comments are saved here as cropped PNG images.",
 	sBackupPath: "Backup file path (desktop)",
 	sBackupPathDesc:
-		"Absolute path to a .snbak file, e.g. in a Dropbox/Supernote Cloud synced EXPORT folder. Used by “Re-import from last backup file”. Filled in automatically when you choose a file.",
+		"Optional: a specific .snbak file outside the vault. Filled in automatically when you pick a file. Backups in the Supernote folder are found without this.",
 	sCleanTitles: "Clean up book titles",
 	sCleanTitlesDesc: "Remove file extensions, ISBNs and “(Z-Library)” style noise from note titles.",
 	sMerge: "Merge duplicate highlights",
@@ -80,9 +80,33 @@ const en = {
 	sDateFormatDesc: "Moment.js format, e.g. YYYY-MM-DD",
 	sPreview: "Preview",
 	sViewer: "Note viewer",
-	sNoteFolder: "Supernote folder (desktop)",
+	sSupernoteFolder: "Supernote folder",
+	sSupernoteFolderIntro:
+		"The folder where your Supernote files are synced (Note, Document, EXPORT…). SuperLink lists notes from it and finds Digest backups (.snbak) in it.",
+	sLocation: "Location",
+	sLocationDesc: "A folder inside the vault works on every device (Mac, Windows, iPad, phone). A folder outside the vault works on desktop only.",
+	locVault: "Inside the vault (all devices)",
+	locExternal: "Outside the vault (desktop only)",
+	sVaultFolder: "Folder in the vault",
+	sVaultFolderDesc: "e.g. Supernote. Sync your Supernote files into this folder.",
+	sVaultFolderFallbackDesc: "Used on iPad and phones, where the folder outside the vault can't be read.",
+	folderMissing: "This folder doesn't exist in the vault yet.",
+	externalOnMobile: "Folders outside the vault can't be read on this device; the folder in the vault is used instead.",
+	sMirror: "Copy into the vault folder (for iPad & phones)",
+	sMirrorDesc:
+		"Every 5 minutes, copies new or changed .note and .snbak files from this folder into the folder in the vault, so other devices get them through Obsidian Sync or iCloud. One-way; never deletes.",
+	mirrorNow: "Copy now",
+	cmdMirror: "Copy Supernote folder into the vault",
+	mirrorUnavailable: "Set the location to “Outside the vault”, plus both folders, to copy into the vault (desktop only).",
+	mirrorDone: (c: number, u: number, e: number) =>
+		`SuperLink: copied ${c} new and ${u} changed file(s) into the vault` + (e ? `, ${e} failed.` : "."),
+	foundBackups: "Backups found",
+	useThisBackup: "Import",
+	noBackupsFound: "No .snbak backups found in the vault or Supernote folder. Choose a file instead.",
+	pickAnyFile: "Or pick a backup file from anywhere (Files, iCloud Drive, Dropbox…).",
+	sNoteFolder: "Folder outside the vault",
 	sNoteFolderDesc:
-		"Absolute path of your synced Supernote “Note” folder (Supernote Partner, Dropbox, USB copy…). .note files in the vault are always listed too.",
+		"Absolute path of the synced Supernote folder on this computer (Supernote Partner, Dropbox, USB copy…). .note files in the vault are always listed too.",
 	sRegisterExt: "Open .note files with SuperLink",
 	sRegisterExtDesc:
 		"Click a .note file in the vault to open it in SuperLink. Turn off if you also use another Supernote plugin that opens .note files. Requires reload.",
@@ -158,7 +182,7 @@ type Strings = typeof en;
 
 const ko: Strings = {
 	cmdImport: "Supernote 백업(.snbak)에서 하일라이트 가져오기",
-	cmdImportLast: "마지막 백업 파일에서 다시 가져오기",
+	cmdImportLast: "가장 최근 백업에서 가져오기",
 	cmdOpenNote: "Supernote 노트를 분할 화면으로 열기",
 	menuOpenInViewer: "SuperLink 뷰어로 열기",
 	ribbonImport: "SuperLink: Supernote 하일라이트 가져오기",
@@ -181,7 +205,7 @@ const ko: Strings = {
 		`SuperLink: 하일라이트 ${added}개를 가져왔습니다 (새 노트 ${created}개, 업데이트 ${updated}개).`,
 	errorRead: "백업 파일을 읽을 수 없습니다",
 	desktopOnlyPath: "경로로 파일 읽기는 데스크톱에서만 됩니다. “.snbak 파일 선택…”을 이용하세요.",
-	noLastFile: "백업 파일 경로가 없습니다. SuperLink 설정에서 지정하거나 파일을 선택하세요.",
+	noLastFile: "Supernote 폴더나 보관소에서 백업(.snbak)을 찾지 못했습니다. 파일을 직접 골라 주세요.",
 
 	viewerTitle: "Supernote",
 	pageOf: (p, n) => `${p} / ${n}`,
@@ -207,7 +231,7 @@ const ko: Strings = {
 	sAttachDesc: "손글씨 코멘트를 잘라낸 PNG 이미지로 저장합니다.",
 	sBackupPath: "백업 파일 경로 (데스크톱)",
 	sBackupPathDesc:
-		".snbak 파일의 절대 경로. Dropbox·Supernote Cloud로 동기화되는 EXPORT 폴더를 지정하면 편합니다. “마지막 백업 파일에서 다시 가져오기”에 쓰이며, 파일을 선택하면 자동으로 채워집니다.",
+		"선택 사항: 보관소 밖의 특정 .snbak 파일. 파일을 고르면 자동으로 채워집니다. Supernote 폴더 안의 백업은 이 설정 없이도 찾습니다.",
 	sCleanTitles: "책 제목 정리",
 	sCleanTitlesDesc: "확장자, ISBN, “(Z-Library)” 같은 군더더기를 노트 제목에서 지웁니다.",
 	sMerge: "중복 하일라이트 합치기",
@@ -231,9 +255,32 @@ const ko: Strings = {
 	sDateFormatDesc: "Moment.js 형식, 예: YYYY-MM-DD",
 	sPreview: "미리보기",
 	sViewer: "노트 뷰어",
-	sNoteFolder: "Supernote 폴더 (데스크톱)",
+	sSupernoteFolder: "Supernote 폴더",
+	sSupernoteFolderIntro:
+		"Supernote 파일이 동기화되는 폴더(Note, Document, EXPORT 등)입니다. SuperLink는 이 폴더의 노트를 목록에 보여 주고, Digest 백업(.snbak)도 여기서 찾습니다.",
+	sLocation: "위치",
+	sLocationDesc: "보관소 안 폴더는 모든 기기(Mac, Windows, iPad, 휴대폰)에서 쓸 수 있고, 보관소 밖 폴더는 데스크톱에서만 됩니다.",
+	locVault: "보관소 안 (모든 기기)",
+	locExternal: "보관소 밖 (데스크톱 전용)",
+	sVaultFolder: "보관소 안 폴더",
+	sVaultFolderDesc: "예: Supernote. Supernote 파일이 이 폴더로 동기화되게 해 주세요.",
+	sVaultFolderFallbackDesc: "보관소 밖 폴더를 읽을 수 없는 iPad·휴대폰에서는 이 폴더를 씁니다.",
+	folderMissing: "보관소에 아직 이 폴더가 없습니다.",
+	externalOnMobile: "이 기기에서는 보관소 밖 폴더를 읽을 수 없어 보관소 안 폴더를 대신 씁니다.",
+	sMirror: "보관소 안 폴더로 복사 (iPad·휴대폰용)",
+	sMirrorDesc:
+		"5분마다 이 폴더의 새로 생기거나 바뀐 .note·.snbak 파일을 보관소 안 폴더로 복사해, Obsidian Sync나 iCloud로 다른 기기에서도 보이게 합니다. 한 방향 복사이며 아무것도 지우지 않습니다.",
+	mirrorNow: "지금 복사",
+	cmdMirror: "Supernote 폴더를 보관소로 복사",
+	mirrorUnavailable: "보관소로 복사하려면 위치를 “보관소 밖”으로 하고 두 폴더를 모두 지정해 주세요 (데스크톱 전용).",
+	mirrorDone: (c, u, e) => `SuperLink: 새 파일 ${c}개, 바뀐 파일 ${u}개를 보관소로 복사했습니다` + (e ? ` (${e}개 실패).` : "."),
+	foundBackups: "찾은 백업",
+	useThisBackup: "가져오기",
+	noBackupsFound: "보관소나 Supernote 폴더에서 .snbak 백업을 찾지 못했습니다. 파일을 직접 골라 주세요.",
+	pickAnyFile: "또는 아무 곳(파일 앱, iCloud Drive, Dropbox 등)의 백업 파일을 직접 고릅니다.",
+	sNoteFolder: "보관소 밖 폴더",
 	sNoteFolderDesc:
-		"동기화된 Supernote “Note” 폴더의 절대 경로 (Supernote Partner, Dropbox, USB 복사 등). 보관소 안의 .note 파일은 항상 함께 표시됩니다.",
+		"이 컴퓨터에서 Supernote가 동기화되는 폴더의 절대 경로 (Supernote Partner, Dropbox, USB 복사 등). 보관소 안의 .note 파일은 항상 함께 표시됩니다.",
 	sRegisterExt: ".note 파일을 SuperLink로 열기",
 	sRegisterExtDesc:
 		"보관소의 .note 파일을 클릭하면 SuperLink로 엽니다. .note를 여는 다른 Supernote 플러그인을 함께 쓰면 꺼 두세요. 다시 불러와야 적용됩니다.",
