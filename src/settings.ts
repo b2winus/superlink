@@ -259,7 +259,7 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 						render: (st) =>
 							this.dropdown(
 								st,
-								{ auto: "Auto", ko: "한국어", en: "English" },
+								{ auto: "Auto", ko: "한국어", en: "English", zh: "中文（简体）" },
 								() => s.language,
 								(v) => {
 									s.language = v as Lang;
