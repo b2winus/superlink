@@ -12,6 +12,8 @@ const objs = new Map<string, TAbstractFile>();
 function fm(text: string) { const mt = /^---\n([\s\S]*?)\n---/.exec(text); if (!mt) return undefined; const o: any = {}; for (const l of mt[1].split("\n")) { const k = /^(\w+): (.*)$/.exec(l); if (k) { try { o[k[1]] = JSON.parse(k[2]); } catch { o[k[1]] = k[2]; } } } return o; }
 export function makeApp() {
   const vault = {
+    getFiles: () => [...objs.values()].filter((f) => f instanceof TFile) as TFile[],
+    readBinary: async (f: TFile) => files.get(f.path) as ArrayBuffer,
     getMarkdownFiles: () => [...objs.values()].filter((f) => f instanceof TFile && f.path.endsWith(".md")) as TFile[],
     getAbstractFileByPath: (p: string) => objs.get(p) ?? null,
     createFolder: async (p: string) => { objs.set(p, new TFolder(p)); },
@@ -25,7 +27,11 @@ export function makeApp() {
   const metadataCache = { getFileCache: (f: TFile) => ({ frontmatter: fm(files.get(f.path) as string) }) };
   const fileManager = { processFrontMatter: async (f: TFile, fn: (o: any) => void) => {
     const text = files.get(f.path) as string; const o = fm(text) ?? {}; fn(o);
-    let out = text; for (const [k, v] of Object.entries(o)) { const re = new RegExp(`^${k}: .*$`, "m"); const line = `${k}: ${typeof v === "string" ? JSON.stringify(v) : v}`; out = re.test(out) ? out.replace(re, line) : out; }
+    let out = text;
+    for (const [k, v] of Object.entries(o)) {
+      const re = new RegExp(`^${k}: .*$`, "m"); const line = `${k}: ${typeof v === "string" ? JSON.stringify(v) : Array.isArray(v) ? JSON.stringify(v) : v}`;
+      out = re.test(out) ? out.replace(re, line) : out.replace(/^---\n/, `---\n${line}\n`);
+    }
     files.set(f.path, out);
   } };
   return { vault, metadataCache, fileManager } as any;

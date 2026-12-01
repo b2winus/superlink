@@ -14,6 +14,10 @@ export interface SuperLinkSettings {
 	backupPath: string;
 	cleanTitles: boolean;
 	mergeDuplicates: boolean;
+	/** "bookNote": write into the book's Bookdrop note when one is found; "superlink": always stand-alone notes */
+	writeTo: "bookNote" | "superlink";
+	/** Section heading in book notes; empty = "Supernote 하일라이트" / "Supernote highlights" */
+	hubHeading: string;
 	format: HighlightFormat;
 	calloutType: string;
 	calloutFolded: boolean;
@@ -49,6 +53,8 @@ export const DEFAULT_SETTINGS: SuperLinkSettings = {
 	backupPath: "",
 	cleanTitles: true,
 	mergeDuplicates: true,
+	writeTo: "bookNote",
+	hubHeading: "",
 	format: "callout",
 	calloutType: "quote",
 	calloutFolded: false,
@@ -196,8 +202,36 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 		new Setting(containerEl).setName(t().sImport).setHeading();
 
 		new Setting(containerEl)
+			.setName(t().sWriteTo)
+			.setDesc(t().sWriteToDesc)
+			.addDropdown((d) =>
+				d
+					.addOptions({ bookNote: t().writeToBookNote, superlink: t().writeToSuperlink })
+					.setValue(s.writeTo)
+					.onChange(async (v) => {
+						s.writeTo = v as SuperLinkSettings["writeTo"];
+						await save();
+						this.display();
+					}),
+			);
+		if (s.writeTo === "bookNote") {
+			new Setting(containerEl)
+				.setName(t().sHubHeading)
+				.setDesc(t().sHubHeadingDesc)
+				.addText((tx) =>
+					tx
+						.setPlaceholder(t().hubHeadingDefault)
+						.setValue(s.hubHeading)
+						.onChange(async (v) => {
+							s.hubHeading = v.replace(/^#+\s*/, "").trim();
+							await save();
+						}),
+				);
+		}
+
+		new Setting(containerEl)
 			.setName(t().sFolder)
-			.setDesc(t().sFolderDesc)
+			.setDesc(s.writeTo === "bookNote" ? t().sFolderDescHub : t().sFolderDesc)
 			.addText((tx) => {
 				const set = async (v: string) => {
 					s.highlightsFolder = v.trim().replace(/\/+$/, "") || DEFAULT_SETTINGS.highlightsFolder;

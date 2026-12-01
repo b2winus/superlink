@@ -123,6 +123,7 @@ export default class SuperLinkPlugin extends Plugin {
 			pageLabel: t().pageLabel,
 			commentLabel: t().commentLabel,
 			handwritingLabel: t().handwritingLabel,
+			hubHeadingDefault: t().hubHeadingDefault,
 		};
 	}
 

@@ -1,14 +1,33 @@
-import { App, TFile, normalizePath, moment } from "obsidian";
+import { App, Platform, TFile, normalizePath, moment } from "obsidian";
 import type { Backup, Book, Highlight } from "./snbak";
 import { alreadyImported, existingIds, FormatOptions, renderBookHeader, renderHighlight } from "./format";
+import { appendToSection, candidateFrom, findHub, HubMatch, NoteCandidate } from "./hub";
+import { BookMeta, isbnFromFileName, readEpubMeta } from "./bookMeta";
+import { matchByDevicePath } from "./links";
+import { supernoteRoot } from "./supernoteFolder";
 import { renderHandwrite } from "./render";
 import { recognize } from "./ocr";
 import type { SuperLinkSettings } from "./settings";
+
+/** Where a book's highlights go. */
+export type Destination =
+	| { kind: "hub"; file: TFile; how: HubMatch["how"] | "manual" }
+	| { kind: "superlink"; file: TFile | null }
+	| { kind: "skip" };
+
+export interface BookPlan {
+	meta: BookMeta | null;
+	dest: Destination;
+	suggestions: NoteCandidate<TFile>[];
+	newCount: number;
+}
 
 export interface ImportResult {
 	created: number;
 	updated: number;
 	added: number;
+	/** books whose highlights went into a book (Bookdrop) note */
+	intoBookNotes: number;
 	/** Handwritten comments that could not be read by OCR (kept as images instead). */
 	ocrFailures: number;
 	ocrError?: string;
@@ -21,28 +40,99 @@ export function safeFileName(name: string): string {
 }
 
 export class Importer {
-	/** book key -> existing note */
-	private index = new Map<string, TFile>();
+	/** book key -> stand-alone SuperLink note */
+	private legacy = new Map<string, TFile>();
+	private candidates: NoteCandidate<TFile>[] = [];
+	private bookFiles: { path: string; read: () => Promise<Uint8Array> }[] | null = null;
 
 	constructor(private app: App, private settings: SuperLinkSettings, private fmt: FormatOptions) {}
 
-	/** Finds existing book notes by their `superlink_book` frontmatter, wherever they were moved/renamed. */
+	/** Scans the vault for book notes (Bookdrop) and SuperLink notes. */
 	buildIndex(): void {
-		this.index.clear();
+		this.legacy.clear();
+		this.candidates = [];
 		for (const f of this.app.vault.getMarkdownFiles()) {
-			const key = this.app.metadataCache.getFileCache(f)?.frontmatter?.["superlink_book"];
-			if (typeof key === "string") this.index.set(key, f);
+			const fm = this.app.metadataCache.getFileCache(f)?.frontmatter as Record<string, unknown> | undefined;
+			const c = candidateFrom(f, f.path, fm);
+			if (!c) continue;
+			this.candidates.push(c);
+			if (c.isSuperlinkNote) this.legacy.set(c.superlinkKey, f);
 		}
 	}
 
-	async existingIdsFor(book: Book): Promise<Set<string>> {
-		const f = this.index.get(book.key);
-		if (!f) return new Set();
-		return existingIds(await this.app.vault.cachedRead(f));
+	/** Book notes the user can pick from, Bookdrop notes first. */
+	bookNotes(): NoteCandidate<TFile>[] {
+		return this.candidates.filter((c) => c.isBookNote);
 	}
 
-	async countNew(book: Book): Promise<number> {
-		const ids = await this.existingIdsFor(book);
+	/** EPUB/PDF files in the Supernote folder (or the vault), for reading book metadata. */
+	private listBookFiles(): { path: string; read: () => Promise<Uint8Array> }[] {
+		if (this.bookFiles) return this.bookFiles;
+		const out: { path: string; read: () => Promise<Uint8Array> }[] = [];
+		for (const f of this.app.vault.getFiles()) {
+			if (f.extension.toLowerCase() === "epub")
+				out.push({ path: f.path, read: async () => new Uint8Array(await this.app.vault.readBinary(f)) });
+		}
+		const root = supernoteRoot(this.settings);
+		if (root?.kind === "fs" && Platform.isDesktopApp) {
+			// eslint-disable-next-line @typescript-eslint/no-var-requires
+			const fs = require("fs") as typeof import("fs");
+			// eslint-disable-next-line @typescript-eslint/no-var-requires
+			const nodePath = require("path") as typeof import("path");
+			const walk = (dir: string, depth: number) => {
+				if (depth > 8 || out.length > 20000) return;
+				let entries: import("fs").Dirent[] = [];
+				try {
+					entries = fs.readdirSync(dir, { withFileTypes: true });
+				} catch {
+					return;
+				}
+				for (const e of entries) {
+					if (e.name.startsWith(".")) continue;
+					const full = nodePath.join(dir, e.name);
+					if (e.isDirectory()) walk(full, depth + 1);
+					else if (/\.epub$/i.test(e.name)) out.push({ path: full, read: async () => new Uint8Array(fs.readFileSync(full)) });
+				}
+			};
+			walk(root.path, 0);
+		}
+		this.bookFiles = out;
+		return out;
+	}
+
+	/** Reads ISBN / Calibre uuid / authors from the book's EPUB on the Supernote, if it can be found. */
+	async bookMeta(book: Book): Promise<BookMeta | null> {
+		if (book.extension !== "epub") return null;
+		const hit = matchByDevicePath(book.latestPath, this.listBookFiles());
+		if (!hit) return null;
+		try {
+			return readEpubMeta(await hit.read());
+		} catch {
+			return null;
+		}
+	}
+
+	/** Decides where a book's highlights go and how many are new there. */
+	async plan(book: Book): Promise<BookPlan> {
+		const meta = await this.bookMeta(book);
+		let dest: Destination;
+		let suggestions: NoteCandidate<TFile>[] = [];
+		if (this.settings.writeTo === "bookNote") {
+			const found = findHub(book.key, book.title, meta, isbnFromFileName(book.fileName), this.candidates);
+			suggestions = found.suggestions;
+			dest = found.match
+				? { kind: "hub", file: found.match.candidate.file, how: found.match.how }
+				: { kind: "superlink", file: this.legacy.get(book.key) ?? null };
+		} else {
+			dest = { kind: "superlink", file: this.legacy.get(book.key) ?? null };
+		}
+		return { meta, dest, suggestions, newCount: await this.countNew(book, dest) };
+	}
+
+	async countNew(book: Book, dest: Destination): Promise<number> {
+		if (dest.kind === "skip") return 0;
+		const f = dest.file;
+		const ids = f ? existingIds(await this.app.vault.cachedRead(f)) : new Set<string>();
 		return book.highlights.filter((h) => !alreadyImported(h, ids)).length;
 	}
 
@@ -126,13 +216,25 @@ export class Importer {
 		return path;
 	}
 
-	/** Imports one book. Returns how many highlights were added and whether the note was new. */
-	async importBook(book: Book, backup: Backup): Promise<{ added: number; created: boolean }> {
-		const title = this.settings.cleanTitles ? book.title : book.fileName.replace(/\.[^.]+$/, "");
-		const existing = this.index.get(book.key);
-		const ids = existing ? existingIds(await this.app.vault.read(existing)) : new Set<string>();
+	private hubHeading(): string {
+		return this.settings.hubHeading.trim() || this.fmt.hubHeadingDefault;
+	}
+
+	/** Imports one book into its destination. */
+	async importBook(
+		book: Book,
+		backup: Backup,
+		dest: Destination,
+		meta: BookMeta | null,
+	): Promise<{ added: number; created: boolean; hub: boolean }> {
+		if (dest.kind === "skip") return { added: 0, created: false, hub: false };
+		const target = dest.file;
+		const ids = target ? existingIds(await this.app.vault.read(target)) : new Set<string>();
 		const fresh = book.highlights.filter((h) => !alreadyImported(h, ids));
-		if (!fresh.length) return { added: 0, created: false };
+		if (!fresh.length) {
+			if (dest.kind === "hub") await this.linkHub(dest.file, book, meta, null);
+			return { added: 0, created: false, hub: dest.kind === "hub" };
+		}
 
 		const blocks: string[] = [];
 		for (const h of fresh) {
@@ -142,34 +244,63 @@ export class Importer {
 		const body = blocks.join("\n\n");
 		const today = moment().format("YYYY-MM-DD");
 
-		if (existing) {
-			await this.app.vault.process(existing, (content) => content.replace(/\s*$/, "") + "\n\n" + body + "\n");
-			await this.app.fileManager.processFrontMatter(existing, (fm) => {
+		if (dest.kind === "hub") {
+			const heading = this.hubHeading();
+			await this.app.vault.process(dest.file, (content) => appendToSection(content, heading, body));
+			await this.linkHub(dest.file, book, meta, fresh.length);
+			return { added: fresh.length, created: false, hub: true };
+		}
+
+		if (target) {
+			await this.app.vault.process(target, (content) => content.replace(/\s*$/, "") + "\n\n" + body + "\n");
+			await this.app.fileManager.processFrontMatter(target, (fm) => {
 				fm["highlights"] = ((typeof fm["highlights"] === "number" ? fm["highlights"] : 0) as number) + fresh.length;
 				fm["last_imported"] = today;
 				fm["source_path"] = book.latestPath;
 			});
-			return { added: fresh.length, created: false };
+			return { added: fresh.length, created: false, hub: false };
 		}
 
+		const title = this.settings.cleanTitles ? meta?.title || book.title : book.fileName.replace(/\.[^.]+$/, "");
 		await this.ensureFolder(this.settings.highlightsFolder);
-		const header = renderBookHeader({ ...book, title }, fresh.length, today);
+		const header = renderBookHeader({ ...book, title }, fresh.length, today, meta);
 		const file = await this.app.vault.create(this.uniquePath(title), header + "\n" + body + "\n");
-		this.index.set(book.key, file);
-		return { added: fresh.length, created: true };
+		this.legacy.set(book.key, file);
+		return { added: fresh.length, created: true, hub: false };
 	}
 
-	async importBooks(books: Book[], backup: Backup, onProgress?: (i: number, n: number) => void): Promise<ImportResult> {
-		const result: ImportResult = { created: 0, updated: 0, added: 0, ocrFailures: 0 };
+	/**
+	 * Marks a book note as this book's hub. Only SuperLink's own keys are written, plus calibre_uuid
+	 * when the note has none (so ExCalibre can find the same note later).
+	 */
+	private async linkHub(file: TFile, book: Book, meta: BookMeta | null, added: number | null): Promise<void> {
+		await this.app.fileManager.processFrontMatter(file, (fm) => {
+			fm["superlink_book"] = book.key;
+			if (added !== null) {
+				const prev = typeof fm["highlights_supernote"] === "number" ? (fm["highlights_supernote"] as number) : 0;
+				fm["highlights_supernote"] = prev + added;
+			}
+			if (meta?.calibreUuid && !fm["calibre_uuid"]) fm["calibre_uuid"] = meta.calibreUuid;
+		});
+	}
+
+	async importBooks(
+		items: { book: Book; dest: Destination; meta: BookMeta | null }[],
+		backup: Backup,
+		onProgress?: (i: number, n: number) => void,
+	): Promise<ImportResult> {
+		const result: ImportResult = { created: 0, updated: 0, added: 0, intoBookNotes: 0, ocrFailures: 0 };
 		this.ocrFailures = 0;
 		this.ocrError = undefined;
 		this.ocrBroken = false;
-		for (let i = 0; i < books.length; i++) {
-			onProgress?.(i + 1, books.length);
-			const r = await this.importBook(books[i], backup);
+		for (let i = 0; i < items.length; i++) {
+			onProgress?.(i + 1, items.length);
+			const { book, dest, meta } = items[i];
+			const r = await this.importBook(book, backup, dest, meta);
 			result.added += r.added;
 			if (r.created) result.created++;
 			else if (r.added) result.updated++;
+			if (r.hub && r.added) result.intoBookNotes++;
 		}
 		result.ocrFailures = this.ocrFailures;
 		result.ocrError = this.ocrError;

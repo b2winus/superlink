@@ -1,7 +1,8 @@
-import { App, Modal, Notice, Platform, Setting, ButtonComponent } from "obsidian";
+import { App, Modal, Notice, Platform, Setting, ButtonComponent, FuzzySuggestModal, TFile } from "obsidian";
 import type SuperLinkPlugin from "./main";
 import { Backup, Book, parseSnbak } from "./snbak";
-import { Importer } from "./importer";
+import { BookPlan, Destination, Importer } from "./importer";
+import type { NoteCandidate } from "./hub";
 import { t } from "./i18n";
 import { findBackups } from "./supernoteFolder";
 import { moment } from "obsidian";
@@ -28,7 +29,15 @@ function pathOfPickedFile(file: File): string {
 export class ImportModal extends Modal {
 	private backup: Backup | null = null;
 	private importer: Importer;
-	private rows: { book: Book; newCount: number; checked: boolean; rowEl: HTMLElement; box: HTMLInputElement }[] = [];
+	private rows: {
+		book: Book;
+		plan: BookPlan;
+		checked: boolean;
+		rowEl: HTMLElement;
+		box: HTMLInputElement;
+		destEl: HTMLElement;
+		subEl: HTMLElement;
+	}[] = [];
 	private listEl!: HTMLElement;
 	private importBtn: ButtonComponent | null = null;
 
@@ -107,11 +116,15 @@ export class ImportModal extends Modal {
 			this.renderPicker();
 			return;
 		}
+		contentEl.empty();
+		const status = contentEl.createEl("p", { text: t().planning });
 		this.importer.buildIndex();
 		this.rows = [];
-		for (const book of this.backup.books) {
-			const newCount = await this.importer.countNew(book);
-			this.rows.push({ book, newCount, checked: newCount > 0, rowEl: null!, box: null! });
+		const books = this.backup.books;
+		for (let i = 0; i < books.length; i++) {
+			status.setText(`${t().planning} ${i + 1}/${books.length}`);
+			const plan = await this.importer.plan(books[i]);
+			this.rows.push({ book: books[i], plan, checked: plan.newCount > 0, rowEl: null!, box: null!, destEl: null!, subEl: null! });
 		}
 		this.renderList();
 	}
@@ -133,7 +146,7 @@ export class ImportModal extends Modal {
 		};
 		mk(t().selectAll, () => true);
 		mk(t().selectNone, () => false);
-		mk(t().selectNew, (r) => r.newCount > 0);
+		mk(t().selectNew, (r) => r.plan.newCount > 0);
 		filter.addEventListener("input", () => {
 			const q = filter.value.trim().toLowerCase();
 			for (const r of this.rows) r.rowEl.style.display = !q || r.book.title.toLowerCase().includes(q) ? "" : "none";
@@ -149,18 +162,78 @@ export class ImportModal extends Modal {
 				this.sync();
 			};
 			const info = row.createDiv("superlink-book-info");
-			info.createDiv({ text: r.book.title, cls: "superlink-book-title" });
-			const sub = info.createDiv({ cls: "superlink-book-sub" });
-			sub.createSpan({ text: `${r.book.extension.toUpperCase()} · ${r.book.highlights.length}` });
-			sub.createSpan({ text: t().newCount(r.newCount), cls: r.newCount ? "superlink-new" : "superlink-uptodate" });
+			info.createDiv({ text: r.plan.meta?.title || r.book.title, cls: "superlink-book-title" });
+			r.subEl = info.createDiv({ cls: "superlink-book-sub" });
+			r.destEl = info.createDiv({ cls: "superlink-book-dest" });
 			r.rowEl = row;
 			r.box = box;
+			this.renderRowDetails(r);
 		}
 
 		new Setting(contentEl).addButton((b) => {
 			this.importBtn = b;
 			b.setCta().onClick(() => void this.run());
 		});
+		this.sync();
+	}
+
+	private renderRowDetails(r: (typeof this.rows)[number]): void {
+		const sub = r.subEl;
+		sub.empty();
+		const meta = r.plan.meta;
+		const bits = [r.book.extension.toUpperCase(), String(r.book.highlights.length)];
+		if (meta?.authors.length) bits.push(meta.authors.join(", "));
+		sub.createSpan({ text: bits.join(" · ") });
+		sub.createSpan({ text: t().newCount(r.plan.newCount), cls: r.plan.newCount ? "superlink-new" : "superlink-uptodate" });
+
+		const d = r.destEl;
+		d.empty();
+		const dest = r.plan.dest;
+		const how: Record<string, string> = {
+			linked: t().howLinked,
+			calibre: t().howCalibre,
+			isbn: t().howIsbn,
+			title: t().howTitle,
+			manual: t().howManual,
+		};
+		const label =
+			dest.kind === "hub"
+				? t().destHub(dest.file.basename, how[dest.how])
+				: dest.kind === "skip"
+					? t().destSkip
+					: dest.file
+						? t().destOldNote(dest.file.basename)
+						: t().destNewNote;
+		d.createSpan({ text: label, cls: dest.kind === "hub" ? "superlink-dest-hub" : "" });
+		const change = d.createEl("a", { text: t().changeDest, cls: "superlink-dest-change" });
+		change.onclick = (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			new BookNotePicker(this.app, this.importer.bookNotes(), (choice) => void this.setDest(r, choice)).open();
+		};
+		// a likely book note found by a partial title match: offer it, never use it silently
+		if (dest.kind === "superlink" && r.plan.suggestions.length) {
+			const s0 = r.plan.suggestions[0];
+			const sug = d.createDiv({ cls: "superlink-dest-suggest" });
+			sug.createSpan({ text: t().maybe(s0.file.basename) });
+			const use = sug.createEl("a", { text: t().useIt });
+			use.onclick = (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				void this.setDest(r, s0.file);
+			};
+		}
+	}
+
+	private async setDest(r: (typeof this.rows)[number], choice: TFile | "superlink" | "skip"): Promise<void> {
+		let dest: Destination;
+		if (choice === "skip") dest = { kind: "skip" };
+		else if (choice === "superlink") dest = { kind: "superlink", file: null };
+		else dest = { kind: "hub", file: choice, how: "manual" };
+		r.plan.dest = dest;
+		r.plan.newCount = await this.importer.countNew(r.book, dest);
+		r.checked = r.plan.newCount > 0;
+		this.renderRowDetails(r);
 		this.sync();
 	}
 
@@ -174,17 +247,19 @@ export class ImportModal extends Modal {
 	}
 
 	private async run(): Promise<void> {
-		const books = this.rows.filter((r) => r.checked).map((r) => r.book);
-		if (!books.length || !this.backup) return;
+		const items = this.rows
+			.filter((r) => r.checked)
+			.map((r) => ({ book: r.book, dest: r.plan.dest, meta: r.plan.meta }));
+		if (!items.length || !this.backup) return;
 		this.importBtn?.setDisabled(true);
-		const notice = new Notice(t().importing(0, books.length), 0);
+		const notice = new Notice(t().importing(0, items.length), 0);
 		try {
-			const res = await this.importer.importBooks(books, this.backup, (i, n) => {
+			const res = await this.importer.importBooks(items, this.backup, (i, n) => {
 				notice.setMessage(t().importing(i, n));
 				this.importBtn?.setButtonText(t().importing(i, n));
 			});
 			notice.hide();
-			new Notice(t().done(res.created, res.updated, res.added), 8000);
+			new Notice(t().done(res.created, res.updated, res.added) + t().doneHub(res.intoBookNotes), 8000);
 			if (res.ocrFailures) new Notice(t().ocrFailed(res.ocrFailures, res.ocrError ?? ""), 15000);
 			this.close();
 		} catch (e) {
@@ -198,5 +273,43 @@ export class ImportModal extends Modal {
 	onClose(): void {
 		this.contentEl.empty();
 		this.backup = null;
+	}
+}
+
+type PickerItem = { kind: "note"; c: NoteCandidate<TFile> } | { kind: "superlink" } | { kind: "skip" };
+
+/** Lets the user pick which book note a Supernote book belongs to. */
+class BookNotePicker extends FuzzySuggestModal<PickerItem> {
+	constructor(
+		app: App,
+		private notes: NoteCandidate<TFile>[],
+		private onPick: (choice: TFile | "superlink" | "skip") => void,
+	) {
+		super(app);
+		this.setPlaceholder(t().pickBookNote);
+	}
+	getItems(): PickerItem[] {
+		return [
+			{ kind: "superlink" },
+			{ kind: "skip" },
+			...this.notes.map((c) => ({ kind: "note" as const, c })),
+		];
+	}
+	getItemText(i: PickerItem): string {
+		if (i.kind === "superlink") return t().optSuperlinkNote;
+		if (i.kind === "skip") return t().optSkip;
+		return `${i.c.title} ${i.c.authors.join(" ")} ${i.c.path}`;
+	}
+	renderSuggestion(match: { item: PickerItem }, el: HTMLElement): void {
+		const i = match.item;
+		if (i.kind !== "note") {
+			el.createDiv({ text: this.getItemText(i), cls: "superlink-picker-option" });
+			return;
+		}
+		el.createDiv({ text: i.c.title });
+		el.createDiv({ text: [i.c.authors.join(", "), i.c.isbn, i.c.path].filter(Boolean).join(" · "), cls: "superlink-book-sub" });
+	}
+	onChooseItem(i: PickerItem): void {
+		this.onPick(i.kind === "note" ? i.c.file : i.kind);
 	}
 }

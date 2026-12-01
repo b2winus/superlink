@@ -88,3 +88,10 @@
 .superlink-backup-list { border: 1px solid var(--background-modifier-border); border-radius: 6px; margin-bottom: 8px; }
 .superlink-backup-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--background-modifier-border); }
 .superlink-backup-row:last-child { border-bottom: none; }
+
+/* destinations */
+.superlink-book-dest { font-size: var(--font-ui-smaller); color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.superlink-dest-hub { color: var(--text-success, var(--color-green)); }
+.superlink-dest-change { font-size: var(--font-ui-smaller); }
+.superlink-dest-suggest { width: 100%; display: flex; gap: 8px; color: var(--text-warning); }
+.superlink-picker-option { font-style: italic; color: var(--text-muted); }

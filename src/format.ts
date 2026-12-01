@@ -1,6 +1,7 @@
 // Turns highlights into Markdown. No Obsidian imports (testable in Node).
 
 import type { Book, Highlight } from "./snbak";
+import type { BookMeta } from "./bookMeta";
 
 export type HighlightFormat = "callout" | "blockquote" | "plain" | "custom";
 
@@ -17,6 +18,8 @@ export interface FormatOptions {
 	pageLabel: string; // e.g. "p."
 	commentLabel: string; // e.g. "메모"
 	handwritingLabel: string; // e.g. "손글씨 메모"
+	/** Section heading used in book notes when the setting is empty */
+	hubHeadingDefault: string;
 }
 
 export const DEFAULT_CUSTOM_TEMPLATE = `> {{text}}
@@ -137,10 +140,15 @@ export function yamlString(s: string): string {
 	return JSON.stringify(s);
 }
 
-export function renderBookHeader(book: Book, count: number, today: string): string {
+export function renderBookHeader(book: Book, count: number, today: string, meta: BookMeta | null = null): string {
+	const extra: string[] = [];
+	if (meta?.authors.length) extra.push(`author: ${JSON.stringify(meta.authors)}`);
+	if (meta?.isbn) extra.push(`isbn: ${yamlString(meta.isbn)}`);
+	if (meta?.calibreUuid) extra.push(`calibre_uuid: ${yamlString(meta.calibreUuid)}`);
 	return [
 		"---",
 		`title: ${yamlString(book.title)}`,
+		...extra,
 		`source_file: ${yamlString(book.fileName)}`,
 		`source_path: ${yamlString(book.latestPath)}`,
 		`format: ${book.extension || "unknown"}`,
