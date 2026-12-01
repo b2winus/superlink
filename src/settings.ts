@@ -23,6 +23,10 @@ export interface SuperLinkSettings {
 	dateFormat: string;
 	noteFolder: string;
 	registerNoteExtension: boolean;
+	viewerShowSidebar: boolean;
+	viewerInvert: "auto" | "on" | "off";
+	viewerAutoRefresh: boolean;
+	insertSourceCaption: boolean;
 	handwritingMode: "image" | "text" | "both";
 	ocrEngine: OcrEngine;
 	ocrLanguages: string;
@@ -47,6 +51,10 @@ export const DEFAULT_SETTINGS: SuperLinkSettings = {
 	dateFormat: "YYYY-MM-DD",
 	noteFolder: "",
 	registerNoteExtension: false,
+	viewerShowSidebar: true,
+	viewerInvert: "auto",
+	viewerAutoRefresh: true,
+	insertSourceCaption: true,
 	handwritingMode: "image",
 	ocrEngine: "apple",
 	ocrLanguages: "ko-KR,en-US",
@@ -358,11 +366,36 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 					const set = async (v: string) => {
 						s.noteFolder = v.trim().replace(/[\\/]+$/, "");
 						await save();
+						this.plugin.refreshNoteLists();
 					};
 					tx.setPlaceholder("/Users/me/Supernote/Note").setValue(s.noteFolder).onChange(set);
 					new PathSuggest(this.app, tx.inputEl, (v) => void set(v));
 				});
 		}
+		new Setting(containerEl)
+			.setName(t().sViewerSide)
+			.addToggle((tg) => tg.setValue(s.viewerShowSidebar).onChange(async (v) => ((s.viewerShowSidebar = v), await save())));
+		new Setting(containerEl)
+			.setName(t().sInvert)
+			.setDesc(t().sInvertDesc)
+			.addDropdown((d) =>
+				d
+					.addOptions({ auto: t().invertAuto, on: t().invertOn, off: t().invertOff })
+					.setValue(s.viewerInvert)
+					.onChange(async (v) => {
+						s.viewerInvert = v as SuperLinkSettings["viewerInvert"];
+						await save();
+						this.plugin.refreshViewers();
+					}),
+			);
+		new Setting(containerEl)
+			.setName(t().sAutoRefresh)
+			.setDesc(t().sAutoRefreshDesc)
+			.addToggle((tg) => tg.setValue(s.viewerAutoRefresh).onChange(async (v) => ((s.viewerAutoRefresh = v), await save())));
+		new Setting(containerEl)
+			.setName(t().sInsertCaption)
+			.setDesc(t().sInsertCaptionDesc)
+			.addToggle((tg) => tg.setValue(s.insertSourceCaption).onChange(async (v) => ((s.insertSourceCaption = v), await save())));
 		new Setting(containerEl)
 			.setName(t().sRegisterExt)
 			.setDesc(t().sRegisterExtDesc)

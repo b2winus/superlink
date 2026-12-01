@@ -75,3 +75,31 @@ export async function renderHandwrite(bytes: Uint8Array): Promise<Uint8Array | n
 	const cropped = cropToInk(page);
 	return cropped ? toPng(cropped) : null;
 }
+
+/** Serializes heavy renders so the UI stays responsive (one page at a time). */
+let queue: Promise<unknown> = Promise.resolve();
+export function enqueue<T>(job: () => Promise<T>): Promise<T> {
+	const run = queue.then(
+		() => new Promise<T>((resolve, reject) => setTimeout(() => job().then(resolve, reject), 0)),
+	);
+	queue = run.catch(() => undefined);
+	return run;
+}
+
+/** Renders a page flattened onto white. */
+export async function renderPageWhite(note: SupernoteX, pageNumber: number): Promise<Image> {
+	return flattenWhite(await renderPage(note, pageNumber));
+}
+
+export function resizeToWidth(img: Image, width: number): Image {
+	if (img.width <= width) return img;
+	return img.resize({ width, height: Math.round((img.height * width) / img.width) });
+}
+
+export function cropRegion(img: Image, rect: [number, number, number, number], padding = 8): Image {
+	const x = Math.max(0, rect[0] - padding);
+	const y = Math.max(0, rect[1] - padding);
+	const w = Math.min(img.width - x, rect[2] + padding * 2);
+	const h = Math.min(img.height - y, rect[3] + padding * 2);
+	return img.crop({ origin: { column: x, row: y }, width: w, height: h });
+}

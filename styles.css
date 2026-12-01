@@ -26,3 +26,53 @@
 .superlink-page.superlink-fit { width: 100%; height: auto; }
 .superlink-text { max-height: 35%; overflow: auto; margin: 0; padding: 10px; white-space: pre-wrap; border-top: 1px solid var(--background-modifier-border); background: var(--background-secondary); user-select: text; }
 .superlink-warning { color: var(--text-warning); font-size: var(--font-ui-small); }
+
+/* viewer v0.3 */
+.superlink-viewer { display: flex; flex-direction: column; height: 100%; }
+.superlink-viewer-bar { flex-wrap: wrap; }
+.superlink-group { display: flex; align-items: center; gap: 2px; padding: 0 4px; border-left: 1px solid var(--background-modifier-border); }
+.superlink-zoom-label { min-width: 64px; text-align: center; font-size: var(--font-ui-smaller); cursor: pointer; font-variant-numeric: tabular-nums; }
+.superlink-viewer-body { flex: 1; display: flex; min-height: 0; }
+.superlink-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.superlink-page-scroller { flex: 1; overflow: auto; }
+.superlink-page { display: block; margin: 0 auto; max-width: none; }
+.superlink-side { width: 200px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--background-modifier-border); background: var(--background-secondary); }
+.superlink-side-tabs { display: flex; gap: 4px; padding: 6px; }
+.superlink-side-tabs button { flex: 1; font-size: var(--font-ui-smaller); }
+.superlink-side-tabs button.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
+.superlink-side-body { flex: 1; overflow-y: auto; padding: 4px 8px 12px; }
+.superlink-thumb { margin: 6px 0 10px; cursor: pointer; text-align: center; }
+.superlink-thumb img { width: 100%; background: #fff; border: 2px solid transparent; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.superlink-thumb.is-current img { border-color: var(--interactive-accent); }
+.superlink-thumb-num { font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.superlink-toc-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.superlink-toc-row:hover { background: var(--background-modifier-hover); }
+.superlink-toc-row.is-current { background: var(--background-modifier-active-hover); }
+.superlink-toc-label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; font-size: var(--font-ui-small); }
+.superlink-toc-img { max-width: 100%; max-height: 40px; background: #fff; border-radius: 3px; }
+.superlink-toc-icon { color: var(--text-accent); display: inline-flex; }
+.superlink-toc-icon svg { width: 12px; height: 12px; }
+.superlink-toc-page { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.superlink-toc-empty { font-size: var(--font-ui-smaller); color: var(--text-muted); padding: 8px 4px; }
+/* dark mode: invert paper */
+.theme-dark .superlink-invert-auto .superlink-page,
+.theme-dark .superlink-invert-auto .superlink-thumb img,
+.theme-dark .superlink-invert-auto .superlink-toc-img,
+.superlink-invert-on .superlink-page,
+.superlink-invert-on .superlink-thumb img,
+.superlink-invert-on .superlink-toc-img { filter: invert(0.92) hue-rotate(180deg); }
+
+/* note list */
+.superlink-list { padding: 0 !important; }
+.superlink-list-head { display: flex; gap: 4px; padding: 8px; position: sticky; top: 0; background: var(--background-secondary); z-index: 1; }
+.superlink-list-search { flex: 1; min-width: 0; }
+.superlink-list-group { font-size: var(--font-ui-smaller); font-weight: 600; color: var(--text-muted); text-transform: uppercase; padding: 10px 10px 4px; }
+.superlink-list-folder, .superlink-list-item { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; border-radius: 4px; margin: 0 4px; }
+.superlink-list-folder:hover, .superlink-list-item:hover { background: var(--background-modifier-hover); }
+.superlink-list-folder { color: var(--text-muted); font-size: var(--font-ui-small); }
+.superlink-list-chevron, .superlink-list-icon { display: inline-flex; color: var(--text-faint); }
+.superlink-list-chevron svg, .superlink-list-icon svg { width: 14px; height: 14px; }
+.superlink-list-info { min-width: 0; }
+.superlink-list-name { font-size: var(--font-ui-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.superlink-list-date { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.superlink-list-empty { padding: 12px; color: var(--text-muted); font-size: var(--font-ui-small); }

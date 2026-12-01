@@ -1,8 +1,9 @@
-import { Notice, Platform, Plugin, TFile, moment } from "obsidian";
+import { MarkdownView, Notice, Platform, Plugin, TFile, WorkspaceLeaf, moment } from "obsidian";
 import { DEFAULT_SETTINGS, SuperLinkSettings, SuperLinkSettingTab } from "./settings";
 import { setLanguage, t } from "./i18n";
 import type { FormatOptions } from "./format";
 import { ImportModal, readLocalFile } from "./importModal";
+import { SuperLinkNoteListView, VIEW_TYPE_SUPERLINK_LIST } from "./noteList";
 import {
 	NotePickerModal,
 	NoteSource,
@@ -15,16 +16,29 @@ import {
 
 export default class SuperLinkPlugin extends Plugin {
 	settings!: SuperLinkSettings;
+	private lastMarkdownLeaf: WorkspaceLeaf | null = null;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
 		setLanguage(this.settings.language);
 
-		this.registerView(VIEW_TYPE_SUPERLINK, (leaf) => new SuperLinkNoteView(leaf));
+		this.registerView(VIEW_TYPE_SUPERLINK, (leaf) => new SuperLinkNoteView(leaf, this));
+		this.registerView(VIEW_TYPE_SUPERLINK_LIST, (leaf) => new SuperLinkNoteListView(leaf, this));
+
+		// remember the last markdown editor, so the viewer can insert into it
+		this.registerEvent(
+			this.app.workspace.on("active-leaf-change", (leaf) => {
+				if (leaf?.view instanceof MarkdownView) this.lastMarkdownLeaf = leaf;
+			}),
+		);
+		this.app.workspace.onLayoutReady(() => {
+			const v = this.app.workspace.getActiveViewOfType(MarkdownView);
+			if (v) this.lastMarkdownLeaf = v.leaf;
+		});
 
 		if (this.settings.registerNoteExtension) {
 			try {
-				this.registerView(VIEW_TYPE_SUPERLINK_FILE, (leaf) => new SuperLinkNoteFileView(leaf));
+				this.registerView(VIEW_TYPE_SUPERLINK_FILE, (leaf) => new SuperLinkNoteFileView(leaf, this));
 				this.registerExtensions(["note"], VIEW_TYPE_SUPERLINK_FILE);
 			} catch (e) {
 				console.warn("SuperLink: .note is already handled by another plugin", e);
@@ -32,6 +46,13 @@ export default class SuperLinkPlugin extends Plugin {
 		}
 
 		this.addRibbonIcon("book-down", t().ribbonImport, () => new ImportModal(this.app, this).open());
+		this.addRibbonIcon("notebook-tabs", t().ribbonList, () => void this.openNoteList());
+
+		this.addCommand({
+			id: "open-note-list",
+			name: t().cmdOpenList,
+			callback: () => void this.openNoteList(),
+		});
 
 		this.addCommand({
 			id: "import-snbak",
@@ -111,11 +132,54 @@ export default class SuperLinkPlugin extends Plugin {
 		new NotePickerModal(this.app, items, (i) => void this.openNote(i.source)).open();
 	}
 
-	/** Opens a note in a pane to the right of the current one (split view). */
-	async openNote(source: NoteSource): Promise<void> {
-		const leaf = this.app.workspace.getLeaf("split", "vertical");
+	/**
+	 * Opens a note in the viewer. Reuses an open SuperLink viewer; otherwise opens one in a
+	 * split to the right. `newPane` forces a new split.
+	 */
+	async openNote(source: NoteSource, newPane = false): Promise<void> {
+		const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_SUPERLINK)[0];
+		const leaf = existing && !newPane ? existing : this.app.workspace.getLeaf("split", "vertical");
 		await leaf.setViewState({ type: VIEW_TYPE_SUPERLINK, active: true, state: { source, page: 1 } });
-		this.app.workspace.revealLeaf(leaf);
+		await this.app.workspace.revealLeaf(leaf);
+	}
+
+	/** Shows the Supernote note list in the left sidebar. */
+	async openNoteList(): Promise<void> {
+		let leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_SUPERLINK_LIST)[0];
+		if (!leaf) {
+			leaf = this.app.workspace.getLeftLeaf(false)!;
+			await leaf.setViewState({ type: VIEW_TYPE_SUPERLINK_LIST, active: true });
+		}
+		await this.app.workspace.revealLeaf(leaf);
+	}
+
+	/** The markdown editor the user worked in most recently (target for "insert into note"). */
+	lastMarkdownView(): MarkdownView | null {
+		const leaf = this.lastMarkdownLeaf;
+		if (leaf && leaf.view instanceof MarkdownView && leaf.view.file) {
+			// still open?
+			let open = false;
+			this.app.workspace.iterateAllLeaves((l) => {
+				if (l === leaf) open = true;
+			});
+			if (open) return leaf.view;
+		}
+		return this.app.workspace.getActiveViewOfType(MarkdownView);
+	}
+
+	/** Applies viewer appearance settings to open viewers. */
+	refreshViewers(): void {
+		for (const type of [VIEW_TYPE_SUPERLINK, VIEW_TYPE_SUPERLINK_FILE]) {
+			for (const leaf of this.app.workspace.getLeavesOfType(type)) {
+				(leaf.view as unknown as { refreshTheme?: () => void }).refreshTheme?.();
+			}
+		}
+	}
+
+	refreshNoteLists(): void {
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_SUPERLINK_LIST)) {
+			(leaf.view as SuperLinkNoteListView).refresh();
+		}
 	}
 
 	async loadSettings(): Promise<void> {
