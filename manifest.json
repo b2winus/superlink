@@ -1,9 +1,9 @@
 {
 	"id": "superlink",
 	"name": "SuperLink",
-	"version": "0.6.1",
+	"version": "0.6.2",
 	"minAppVersion": "1.5.0",
-	"description": "Link your Supernote reading to your Obsidian vault: highlights, digests, and handwritten notes in one place.",
+	"description": "Link your Supernote reading to your vault: highlights, digests, and handwritten notes in one place.",
 	"author": "Paul Hong",
 	"isDesktopOnly": false,
 	"authorUrl": "https://github.com/b2winus"

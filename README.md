@@ -1,7 +1,7 @@
 # SuperLink
 
 **이북리더의 밑줄과 손글씨를 옵시디언과 잇는 다리, SuperLink.**
-*Link your Supernote reading to your Obsidian vault: highlights, digests, and handwritten notes in one place.*
+*Link your Supernote reading to your vault: highlights, digests, and handwritten notes in one place.*
 
 Supernote에서 읽은 책의 Highlight·Digest를 Obsidian 노트로 가져오고, Supernote 노트(.note)를 Obsidian 안에서 펼쳐 볼 수 있게 해 주는 플러그인입니다. Mac·Windows와 iPad·휴대폰에서 모두 쓸 수 있습니다.
 

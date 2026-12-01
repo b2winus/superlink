@@ -1,7 +1,7 @@
 {
   "name": "superlink",
-  "version": "0.6.1",
-  "description": "Link your Supernote reading to your Obsidian vault: highlights, digests, and handwritten notes in one place.",
+  "version": "0.6.2",
+  "description": "Link your Supernote reading to your vault: highlights, digests, and handwritten notes in one place.",
   "main": "main.js",
   "type": "module",
   "scripts": {
