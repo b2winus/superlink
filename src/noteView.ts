@@ -19,6 +19,7 @@ import { t } from "./i18n";
 import { readLocalFile } from "./importModal";
 import type SuperLinkPlugin from "./main";
 import { inVaultFolder, supernoteRoot } from "./supernoteFolder";
+import { node } from "./node";
 
 export const VIEW_TYPE_SUPERLINK = "superlink-note-view";
 export const VIEW_TYPE_SUPERLINK_FILE = "superlink-note-file";
@@ -140,7 +141,6 @@ class NoteViewer {
 		this.statusEl = main.createDiv({ cls: "superlink-status" });
 		this.scroller = main.createDiv("superlink-page-scroller");
 		this.wrapEl = this.scroller.createDiv("superlink-page-wrap");
-		this.wrapEl.style.width = "100%";
 		this.imgEl = this.wrapEl.createEl("img", { cls: "superlink-page" });
 		this.overlayEl = this.wrapEl.createDiv("superlink-link-layer");
 		this.textEl = main.createEl("pre", { cls: "superlink-text" });
@@ -157,7 +157,7 @@ class NoteViewer {
 		);
 		root.tabIndex = 0;
 		root.addEventListener("keydown", (e) => {
-			if (e.target instanceof HTMLInputElement) return;
+			if ((e.target as Node | null)?.instanceOf(HTMLInputElement)) return;
 			const mod = e.metaKey || e.ctrlKey;
 			if (e.key === "ArrowRight" || e.key === "PageDown") void this.go(this.page + 1);
 			else if (e.key === "ArrowLeft" && e.altKey) this.host.back();
@@ -183,7 +183,7 @@ class NoteViewer {
 
 	/** 1-indexed page for a Supernote PAGEID in the loaded note. */
 	pageForId(pageId: string | null): number | null {
-		return this.note ? pageForId(this.note.pages as Array<{ PAGEID?: unknown }>, pageId) : null;
+		return this.note ? pageForId(this.note.pages, pageId) : null;
 	}
 
 	setCanGoBack(can: boolean): void {
@@ -263,10 +263,10 @@ class NoteViewer {
 			if (link.page !== this.page) continue;
 			const [x, y, w, h] = link.rect;
 			const a = this.overlayEl.createEl("a", { cls: `superlink-link superlink-link-${link.target.kind}` });
-			a.style.left = `${(x / W) * 100}%`;
-			a.style.top = `${(y / H) * 100}%`;
-			a.style.width = `${(w / W) * 100}%`;
-			a.style.height = `${(h / H) * 100}%`;
+			a.setCssStyles({ left: `${(x / W) * 100}%` });
+			a.setCssStyles({ top: `${(y / H) * 100}%` });
+			a.setCssStyles({ width: `${(w / W) * 100}%` });
+			a.setCssStyles({ height: `${(h / H) * 100}%` });
 			a.setAttr("aria-label", this.linkTooltip(link));
 			a.onclick = (e) => {
 				e.preventDefault();
@@ -289,7 +289,7 @@ class NoteViewer {
 
 	private setZoom(z: number): void {
 		this.zoom = z;
-		this.wrapEl.style.width = z === 0 ? "100%" : `${Math.round((this.note?.pageWidth ?? 1404) * z)}px`;
+		this.wrapEl.setCssStyles({ width: z === 0 ? "" : `${Math.round((this.note?.pageWidth ?? 1404) * z)}px` });
 		this.wrapEl.toggleClass("superlink-zoomed", z !== 0);
 		this.updateZoomLabel();
 	}
@@ -363,7 +363,7 @@ class NoteViewer {
 		for (let p = 1; p <= note.pages.length; p++) {
 			const el = this.sideBodyEl.createDiv({ cls: "superlink-thumb", attr: { "data-page": String(p) } });
 			const img = el.createEl("img");
-			img.style.aspectRatio = `${note.pageWidth} / ${note.pageHeight}`;
+			img.setCssStyles({ aspectRatio: `${note.pageWidth} / ${note.pageHeight}` });
 			el.createDiv({ text: String(p), cls: "superlink-thumb-num" });
 			el.onclick = () => void this.go(p);
 			this.observer.observe(el);
@@ -383,7 +383,7 @@ class NoteViewer {
 				cls: `superlink-toc-row superlink-toc-${entry.kind}`,
 				attr: { "data-page": String(entry.page) },
 			});
-			row.style.paddingLeft = `${6 + Math.max(0, entry.level - 1) * 12}px`;
+			row.setCssStyles({ paddingLeft: `${6 + Math.max(0, entry.level - 1) * 12}px` });
 			row.onclick = () => void this.go(entry.page);
 			const label = row.createDiv("superlink-toc-label");
 			if (entry.kind === "keyword") {
@@ -512,9 +512,10 @@ class NoteWatcher {
 	watchFs(path: string | null): void {
 		this.stop();
 		if (!path || !Platform.isDesktopApp) return;
+		const n = node();
+		if (!n) return;
 		this.fsPath = path;
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		const fs = require("fs") as typeof import("fs");
+		const { fs } = n;
 		try {
 			this.lastMtime = fs.statSync(path).mtimeMs;
 		} catch {
@@ -761,14 +762,12 @@ export interface NoteItem {
 
 export function listLocalNotes(root: string): NoteItem[] {
 	const out: NoteItem[] = [];
-	if (!root || !Platform.isDesktopApp) return out;
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const fs = require("fs") as typeof import("fs");
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const nodePath = require("path") as typeof import("path");
+	const n = node();
+	if (!root || !n) return out;
+	const { fs, path: nodePath } = n;
 	const walk = (dir: string, depth: number) => {
 		if (depth > 8 || out.length > 5000) return;
-		let entries: import("fs").Dirent[] = [];
+		let entries: import("fs").Dirent[];
 		try {
 			entries = fs.readdirSync(dir, { withFileTypes: true });
 		} catch {
@@ -812,7 +811,7 @@ export function collectNotes(plugin: SuperLinkPlugin): NoteItem[] {
 			return {
 				source: { kind: "vault" as const, path: f.path },
 				group: inRoot ? ("supernote" as const) : ("vault" as const),
-				label: inRoot ? f.path.slice(vaultRoot!.length + 1) : f.path,
+				label: inRoot && vaultRoot ? f.path.slice(vaultRoot.length + 1) : f.path,
 				mtime: f.stat.mtime,
 			};
 		});

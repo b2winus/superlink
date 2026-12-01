@@ -5,6 +5,7 @@
 //   - Claude API (needs the user's API key; most accurate for Korean handwriting)
 
 import { Platform, arrayBufferToBase64, requestUrl } from "obsidian";
+import { node } from "./node";
 
 export type OcrEngine = "apple" | "claude";
 
@@ -44,15 +45,10 @@ export function appleOcrAvailable(): boolean {
 }
 
 async function appleOcr(png: Uint8Array, languages: string): Promise<string> {
-	if (!appleOcrAvailable()) throw new Error("Apple text recognition is only available in Obsidian for macOS.");
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const fs = require("fs") as typeof import("fs");
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const os = require("os") as typeof import("os");
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const path = require("path") as typeof import("path");
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const { execFile } = require("child_process") as typeof import("child_process");
+	const n = node();
+	if (!appleOcrAvailable() || !n) throw new Error("Apple text recognition is only available in Obsidian for macOS.");
+	const { fs, os, path } = n;
+	const { execFile } = n.childProcess;
 
 	const dir = path.join(os.tmpdir(), "superlink-ocr");
 	fs.mkdirSync(dir, { recursive: true });

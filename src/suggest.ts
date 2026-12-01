@@ -1,4 +1,5 @@
-import { AbstractInputSuggest, App, Platform, TFolder } from "obsidian";
+import { AbstractInputSuggest, App, TFolder } from "obsidian";
+import { node } from "./node";
 
 /** Suggests vault folders while typing in a settings text field. */
 export class FolderSuggest extends AbstractInputSuggest<string> {
@@ -47,13 +48,9 @@ export class PathSuggest extends AbstractInputSuggest<string> {
 	}
 
 	getSuggestions(query: string): string[] {
-		if (!Platform.isDesktopApp) return [];
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		const fs = require("fs") as typeof import("fs");
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		const path = require("path") as typeof import("path");
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		const os = require("os") as typeof import("os");
+		const n = node();
+		if (!n) return [];
+		const { fs, path, os } = n;
 
 		let input = query || os.homedir() + path.sep;
 		if (input.startsWith("~")) input = os.homedir() + input.slice(1);
@@ -61,7 +58,7 @@ export class PathSuggest extends AbstractInputSuggest<string> {
 		const dir = endsWithSep ? input : path.dirname(input);
 		const prefix = endsWithSep ? "" : path.basename(input).toLowerCase();
 
-		let entries: import("fs").Dirent[] = [];
+		let entries: import("fs").Dirent[];
 		try {
 			entries = fs.readdirSync(dir, { withFileTypes: true });
 		} catch {

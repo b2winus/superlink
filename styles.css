@@ -78,7 +78,7 @@
 .superlink-list-empty { padding: 12px; color: var(--text-muted); font-size: var(--font-ui-small); }
 
 /* links */
-.superlink-page-wrap { position: relative; margin: 0 auto; }
+.superlink-page-wrap { position: relative; margin: 0 auto; width: 100%; }
 .superlink-page-wrap .superlink-page { width: 100%; }
 .superlink-link-layer { position: absolute; inset: 0; pointer-events: none; }
 .superlink-link { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 3px; border: 1.5px dashed transparent; }
@@ -95,3 +95,9 @@
 .superlink-dest-change { font-size: var(--font-ui-smaller); }
 .superlink-dest-suggest { width: 100%; display: flex; gap: 8px; color: var(--text-warning); }
 .superlink-picker-option { font-style: italic; color: var(--text-muted); }
+
+/* settings */
+.superlink-wide-input { width: 100%; }
+.superlink-preview-setting { flex-direction: column; align-items: stretch; }
+.superlink-preview-setting .superlink-preview { width: 100%; margin-top: 6px; }
+.superlink-hidden { display: none; }

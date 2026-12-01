@@ -139,7 +139,7 @@ export class SuperLinkNoteListView extends ItemView {
 		for (const f of folders) {
 			const key = `${keyPrefix}/${f.name}`;
 			const row = parent.createDiv({ cls: "superlink-list-folder" });
-			row.style.paddingLeft = `${8 + depth * 14}px`;
+			row.setCssStyles({ paddingLeft: `${8 + depth * 14}px` });
 			const chevron = row.createSpan({ cls: "superlink-list-chevron" });
 			setIcon(chevron, this.collapsed.has(key) ? "chevron-right" : "chevron-down");
 			row.createSpan({ text: f.name });
@@ -158,7 +158,7 @@ export class SuperLinkNoteListView extends ItemView {
 
 	private renderItem(parent: HTMLElement, item: NoteItem, text: string, depth: number): void {
 		const row = parent.createDiv({ cls: "superlink-list-item" });
-		row.style.paddingLeft = `${8 + depth * 14 + 18}px`;
+		row.setCssStyles({ paddingLeft: `${8 + depth * 14 + 18}px` });
 		const icon = row.createSpan({ cls: "superlink-list-icon" });
 		setIcon(icon, "notebook-pen");
 		const info = row.createDiv("superlink-list-info");

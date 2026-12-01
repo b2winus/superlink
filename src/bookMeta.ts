@@ -2,6 +2,7 @@
 // No Obsidian imports (testable in Node).
 
 import { unzipSync, strFromU8 } from "fflate";
+import { str } from "./util";
 
 export interface BookMeta {
 	title: string;
@@ -25,7 +26,7 @@ function decodeEntities(s: string): string {
 
 /** Converts any ISBN-10/13 string to a bare ISBN-13, or "" if it isn't one. */
 export function normalizeIsbn(raw: unknown): string {
-	const s = String(raw ?? "")
+	const s = str(raw)
 		.toUpperCase()
 		.replace(/^URN:ISBN:/, "")
 		.replace(/[^0-9X]/g, "");

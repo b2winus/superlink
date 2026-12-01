@@ -5,9 +5,11 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { makeApp, files } from "obsidian";
 import { mirrorToVault } from "../src/mirror";
+import { loadNodeModules } from "../src/node";
 import { DEFAULT_SETTINGS } from "../src/settings";
 
 test("mirrors .note and .snbak into the vault folder, one-way and incrementally", async () => {
+	await loadNodeModules();
 	files.clear();
 	const root = mkdtempSync(join(tmpdir(), "sn-"));
 	mkdirSync(join(root, "Note", "설교"), { recursive: true });

@@ -7,6 +7,8 @@
 //   PAGEID     the target page's PAGEID inside the target note ("0"/"none" = no specific page)
 // The page a link is drawn on is the first four characters of its footer key.
 
+import { str } from "./util";
+
 export type LinkTarget =
 	| { kind: "note"; devicePath: string; fileId: string; pageId: string | null; sameNote: boolean }
 	| { kind: "url"; url: string }
@@ -40,7 +42,7 @@ export function decodeBase64Utf8(b64: string): string {
 }
 
 function parseRect(v: unknown): [number, number, number, number] | null {
-	const parts = String(v ?? "")
+	const parts = str(v)
 		.split(",")
 		.map((x) => parseInt(x, 10));
 	if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return null;
@@ -54,12 +56,12 @@ export function baseNameOf(path: string): string {
 }
 
 function validPageId(v: unknown): string | null {
-	const s = String(v ?? "").trim();
+	const s = str(v).trim();
 	return s && s !== "0" && s.toLowerCase() !== "none" ? s : null;
 }
 
 export function extractLinks(note: NoteLike): NoteLink[] {
-	const ownId = String(note.header?.FILE_ID ?? "");
+	const ownId = str(note.header?.FILE_ID);
 	const out: NoteLink[] = [];
 	for (const [key, list] of Object.entries(note.links ?? {})) {
 		const page = parseInt(key.slice(0, 4), 10);
@@ -67,8 +69,8 @@ export function extractLinks(note: NoteLike): NoteLink[] {
 		for (const l of list) {
 			const rect = parseRect(l.LINKRECT) ?? parseRect(l.LINKRECTORI);
 			if (!rect) continue;
-			const decoded = l.LINKFILE ? decodeBase64Utf8(String(l.LINKFILE)) : "";
-			const fileId = String(l.LINKFILEID ?? "");
+			const decoded = l.LINKFILE ? decodeBase64Utf8(str(l.LINKFILE)) : "";
+			const fileId = str(l.LINKFILEID);
 			const pageId = validPageId(l.PAGEID);
 			let target: LinkTarget;
 			if (/^https?:\/\//i.test(decoded)) {
@@ -128,6 +130,6 @@ export function matchByDevicePath<T extends { path: string }>(devicePath: string
 /** 1-indexed page whose PAGEID matches, or null. */
 export function pageForId(pages: Array<{ PAGEID?: unknown }>, pageId: string | null): number | null {
 	if (!pageId) return null;
-	const i = pages.findIndex((p) => String(p.PAGEID ?? "") === pageId);
+	const i = pages.findIndex((p) => str(p.PAGEID) === pageId);
 	return i >= 0 ? i + 1 : null;
 }

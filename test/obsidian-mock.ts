@@ -44,3 +44,4 @@ export const arrayBufferToBase64 = (b: ArrayBuffer) => Buffer.from(b).toString("
 export const requestUrl = async () => { throw new Error("network disabled in tests"); };
 export class AbstractInputSuggest {}
 export class TFolderMock {}
+export const requireApiVersion = () => true;

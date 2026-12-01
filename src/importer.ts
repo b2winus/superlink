@@ -1,10 +1,11 @@
-import { App, Platform, TFile, normalizePath, moment } from "obsidian";
+import { App, TFile, normalizePath, moment } from "obsidian";
 import type { Backup, Book, Highlight } from "./snbak";
 import { alreadyImported, existingIds, FormatOptions, renderBookHeader, renderHighlight } from "./format";
 import { appendToSection, candidateFrom, findHub, HubMatch, LEGACY_HUB_HEADINGS, NoteCandidate } from "./hub";
 import { BookMeta, isbnFromFileName, readEpubMeta } from "./bookMeta";
 import { matchByDevicePath } from "./links";
 import { supernoteRoot } from "./supernoteFolder";
+import { node } from "./node";
 import { renderHandwrite } from "./render";
 import { recognize } from "./ocr";
 import type { SuperLinkSettings } from "./settings";
@@ -52,7 +53,7 @@ export class Importer {
 		this.legacy.clear();
 		this.candidates = [];
 		for (const f of this.app.vault.getMarkdownFiles()) {
-			const fm = this.app.metadataCache.getFileCache(f)?.frontmatter as Record<string, unknown> | undefined;
+			const fm: Record<string, unknown> | undefined = this.app.metadataCache.getFileCache(f)?.frontmatter;
 			const c = candidateFrom(f, f.path, fm);
 			if (!c) continue;
 			this.candidates.push(c);
@@ -74,14 +75,12 @@ export class Importer {
 				out.push({ path: f.path, read: async () => new Uint8Array(await this.app.vault.readBinary(f)) });
 		}
 		const root = supernoteRoot(this.settings);
-		if (root?.kind === "fs" && Platform.isDesktopApp) {
-			// eslint-disable-next-line @typescript-eslint/no-var-requires
-			const fs = require("fs") as typeof import("fs");
-			// eslint-disable-next-line @typescript-eslint/no-var-requires
-			const nodePath = require("path") as typeof import("path");
+		const n = node();
+		if (root?.kind === "fs" && n) {
+			const { fs, path: nodePath } = n;
 			const walk = (dir: string, depth: number) => {
 				if (depth > 8 || out.length > 20000) return;
-				let entries: import("fs").Dirent[] = [];
+				let entries: import("fs").Dirent[];
 				try {
 					entries = fs.readdirSync(dir, { withFileTypes: true });
 				} catch {
@@ -177,7 +176,7 @@ export class Importer {
 
 		const bytes = backup.getHandwrite(h.handwriteName);
 		if (!bytes) return { image: "", text: "" };
-		let png: Uint8Array | null = null;
+		let png: Uint8Array | null;
 		try {
 			png = await renderHandwrite(bytes);
 		} catch (e) {
@@ -253,8 +252,8 @@ export class Importer {
 
 		if (target) {
 			await this.app.vault.process(target, (content) => content.replace(/\s*$/, "") + "\n\n" + body + "\n");
-			await this.app.fileManager.processFrontMatter(target, (fm) => {
-				fm["highlights"] = ((typeof fm["highlights"] === "number" ? fm["highlights"] : 0) as number) + fresh.length;
+			await this.app.fileManager.processFrontMatter(target, (fm: Record<string, unknown>) => {
+				fm["highlights"] = (typeof fm["highlights"] === "number" ? fm["highlights"] : 0) + fresh.length;
 				fm["last_imported"] = today;
 				fm["source_path"] = book.latestPath;
 			});
@@ -274,10 +273,10 @@ export class Importer {
 	 * when the note has none (so ExCalibre can find the same note later).
 	 */
 	private async linkHub(file: TFile, book: Book, meta: BookMeta | null, added: number | null): Promise<void> {
-		await this.app.fileManager.processFrontMatter(file, (fm) => {
+		await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
 			fm["superlink_book"] = book.key;
 			if (added !== null) {
-				const prev = typeof fm["highlights_supernote"] === "number" ? (fm["highlights_supernote"] as number) : 0;
+				const prev = typeof fm["highlights_supernote"] === "number" ? fm["highlights_supernote"] : 0;
 				fm["highlights_supernote"] = prev + added;
 			}
 			if (meta?.calibreUuid && !fm["calibre_uuid"]) fm["calibre_uuid"] = meta.calibreUuid;

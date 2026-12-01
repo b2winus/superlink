@@ -94,14 +94,15 @@ export function cleanTitle(fileName: string): string {
 function parseLocation(meta: string | undefined): { chapter: number; position: number; id: string | null } {
 	if (!meta) return { chapter: 0, position: 0, id: null };
 	try {
-		const m = JSON.parse(meta);
+		const m = JSON.parse(meta) as { document_location_data?: unknown; unique_identifier?: unknown };
 		let chapter = 0;
 		let position = 0;
 		if (typeof m.document_location_data === "string") {
-			const loc = JSON.parse(m.document_location_data);
+			const loc = JSON.parse(m.document_location_data) as unknown;
 			if (Array.isArray(loc) && loc.length) {
-				chapter = Number(loc[0].chapter) || 0;
-				position = Number(loc[0].startPosition) || 0;
+				const first = loc[0] as { chapter?: unknown; startPosition?: unknown };
+				chapter = Number(first.chapter) || 0;
+				position = Number(first.startPosition) || 0;
 			}
 		}
 		return { chapter, position, id: typeof m.unique_identifier === "string" ? m.unique_identifier : null };

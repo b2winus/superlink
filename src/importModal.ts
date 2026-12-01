@@ -4,26 +4,21 @@ import { Backup, Book, parseSnbak } from "./snbak";
 import { BookPlan, Destination, Importer } from "./importer";
 import type { NoteCandidate } from "./hub";
 import { t } from "./i18n";
+import { node } from "./node";
 import { findBackups } from "./supernoteFolder";
 import { moment } from "obsidian";
 
 /** Reads a file by absolute path (desktop only). */
 export function readLocalFile(path: string): Uint8Array {
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const fs = require("fs") as typeof import("fs");
-	return new Uint8Array(fs.readFileSync(path));
+	const n = node();
+	if (!n) throw new Error(t().desktopOnlyPath);
+	return new Uint8Array(n.fs.readFileSync(path));
 }
 
+/** Absolute path of a file picked on desktop (older Electron exposes it as File.path). */
 function pathOfPickedFile(file: File): string {
-	try {
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		const electron = require("electron");
-		const p = electron?.webUtils?.getPathForFile?.(file);
-		if (p) return p;
-	} catch {
-		/* not desktop */
-	}
-	return (file as File & { path?: string }).path ?? "";
+	const p = (file as File & { path?: unknown }).path;
+	return typeof p === "string" ? p : "";
 }
 
 export class ImportModal extends Modal {
@@ -89,16 +84,18 @@ export class ImportModal extends Modal {
 		// is set, so only filter on desktop.
 		const input = contentEl.createEl("input", { attr: { type: "file" } });
 		if (Platform.isDesktopApp) input.setAttr("accept", ".snbak,.zip");
-		input.style.display = "none";
-		input.addEventListener("change", async () => {
+		input.addClass("superlink-hidden");
+		input.addEventListener("change", () => {
 			const file = input.files?.[0];
 			if (!file) return;
-			const path = pathOfPickedFile(file);
-			if (path && Platform.isDesktopApp) {
-				this.plugin.settings.backupPath = path;
-				await this.plugin.saveSettings();
-			}
-			await this.load(new Uint8Array(await file.arrayBuffer()));
+			void (async () => {
+				const path = pathOfPickedFile(file);
+				if (path && Platform.isDesktopApp) {
+					this.plugin.settings.backupPath = path;
+					await this.plugin.saveSettings();
+				}
+				await this.load(new Uint8Array(await file.arrayBuffer()));
+			})();
 		});
 		new Setting(contentEl)
 			.setDesc(t().pickAnyFile)
@@ -140,7 +137,7 @@ export class ImportModal extends Modal {
 		const mk = (label: string, fn: (r: (typeof this.rows)[number]) => boolean) => {
 			const b = bar.createEl("button", { text: label });
 			b.onclick = () => {
-				for (const r of this.rows) if (r.rowEl.style.display !== "none") r.checked = fn(r);
+				for (const r of this.rows) if (!r.rowEl.hasClass("superlink-hidden")) r.checked = fn(r);
 				this.sync();
 			};
 		};
@@ -149,7 +146,7 @@ export class ImportModal extends Modal {
 		mk(t().selectNew, (r) => r.plan.newCount > 0);
 		filter.addEventListener("input", () => {
 			const q = filter.value.trim().toLowerCase();
-			for (const r of this.rows) r.rowEl.style.display = !q || r.book.title.toLowerCase().includes(q) ? "" : "none";
+			for (const r of this.rows) r.rowEl.toggleClass("superlink-hidden", !!q && !r.book.title.toLowerCase().includes(q));
 		});
 
 		this.listEl = contentEl.createDiv("superlink-book-list");

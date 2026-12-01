@@ -1,6 +1,8 @@
 // Table of contents for a Supernote note: handwritten titles (as image regions) and starred keywords (as text).
 // No Obsidian imports (testable in Node).
 
+import { str } from "./util";
+
 export interface TocEntry {
 	kind: "title" | "keyword";
 	/** 1-indexed page */
@@ -45,13 +47,13 @@ export function buildToc(note: NoteLike): TocEntry[] {
 	const out: TocEntry[] = [];
 	for (const [key, list] of Object.entries(note.titles ?? {})) {
 		for (const t of list) {
-			const page = pageFromKey(key) || parseInt(String(t.TITLEPAGE ?? "0"), 10);
+			const page = pageFromKey(key) || parseInt(str(t.TITLEPAGE, "0"), 10);
 			if (!page) continue;
 			const rect = parseRect(t.TITLERECTORI ?? t.TITLERECT, note.pageWidth, note.pageHeight);
 			out.push({
 				kind: "title",
 				page,
-				level: Math.max(1, parseInt(String(t.TITLELEVEL ?? "1"), 10) || 1),
+				level: Math.max(1, parseInt(str(t.TITLELEVEL, "1"), 10) || 1),
 				text: "",
 				rect,
 				y: rect ? rect[1] : 0,
@@ -60,9 +62,9 @@ export function buildToc(note: NoteLike): TocEntry[] {
 	}
 	for (const [key, list] of Object.entries(note.keywords ?? {})) {
 		for (const k of list) {
-			const text = String(k.KEYWORD ?? "").trim();
+			const text = str(k.KEYWORD).trim();
 			if (!text) continue;
-			const page = pageFromKey(key) || parseInt(String(k.KEYWORDPAGE ?? "0"), 10);
+			const page = pageFromKey(key) || parseInt(str(k.KEYWORDPAGE, "0"), 10);
 			if (!page) continue;
 			const rect = parseRect(k.KEYWORDRECTORI ?? k.KEYWORDRECT, note.pageWidth, note.pageHeight);
 			out.push({ kind: "keyword", page, level: 0, text, rect, y: rect ? rect[1] : 0 });

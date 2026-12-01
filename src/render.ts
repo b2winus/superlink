@@ -80,7 +80,12 @@ export async function renderHandwrite(bytes: Uint8Array): Promise<Uint8Array | n
 let queue: Promise<unknown> = Promise.resolve();
 export function enqueue<T>(job: () => Promise<T>): Promise<T> {
 	const run = queue.then(
-		() => new Promise<T>((resolve, reject) => setTimeout(() => job().then(resolve, reject), 0)),
+		() =>
+			new Promise<T>((resolve, reject) => {
+				window.setTimeout(() => {
+					job().then(resolve, reject);
+				}, 0);
+			}),
 	);
 	queue = run.catch(() => undefined);
 	return run;

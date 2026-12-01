@@ -3,6 +3,7 @@
 
 import { App, Platform, TFile, normalizePath } from "obsidian";
 import type { SuperLinkSettings } from "./settings";
+import { node } from "./node";
 
 export interface MirrorResult {
 	copied: number;
@@ -37,17 +38,15 @@ async function ensureFolder(app: App, path: string): Promise<void> {
 
 export async function mirrorToVault(app: App, s: SuperLinkSettings, manifest: MirrorManifest): Promise<MirrorResult> {
 	const result: MirrorResult = { copied: 0, updated: 0, skipped: 0, errors: 0 };
-	if (!mirrorAvailable(s)) return result;
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const fs = require("fs") as typeof import("fs");
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	const nodePath = require("path") as typeof import("path");
+	const n = node();
+	if (!mirrorAvailable(s) || !n) return result;
+	const { fs, path: nodePath } = n;
 
 	const root = s.noteFolder;
 	const files: { full: string; rel: string; mtime: number }[] = [];
 	const walk = (dir: string, depth: number) => {
 		if (depth > 8 || files.length > 5000) return;
-		let entries: import("fs").Dirent[] = [];
+		let entries: import("fs").Dirent[];
 		try {
 			entries = fs.readdirSync(dir, { withFileTypes: true });
 		} catch {
@@ -79,7 +78,7 @@ export async function mirrorToVault(app: App, s: SuperLinkSettings, manifest: Mi
 		}
 		try {
 			const buf = fs.readFileSync(f.full);
-			const data = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+			const data = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 			if (existing instanceof TFile) {
 				await app.vault.modifyBinary(existing, data);
 				result.updated++;

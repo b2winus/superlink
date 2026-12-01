@@ -13,7 +13,7 @@ Supernote에서 읽은 책의 Highlight·Digest를 Obsidian 노트로 가져오�
 - **BRAT:** BRAT 플러그인 → "Add Beta plugin" → `b2winus/superlink`
 - **수동:** [Releases](https://github.com/b2winus/superlink/releases)에서 `main.js`, `manifest.json`, `styles.css`를 받아 `보관소/.obsidian/plugins/superlink/`에 넣고, 설정 → 커뮤니티 플러그인에서 **SuperLink**를 켭니다.
 
-iPad·휴대폰에서도 BRAT으로 똑같이 설치합니다.
+iPad·휴대폰에서도 BRAT으로 똑같이 설치합니다. Obsidian 1.7.2 이상이 필요합니다.
 
 ---
 
@@ -161,6 +161,7 @@ npm install
 npm run build   # main.js 생성
 npm run dev     # 변경 감시
 npm test        # 단위 테스트
+npm run lint    # Obsidian 커뮤니티 심사와 같은 규칙으로 검사
 ```
 `manifest.json`의 버전을 올려 main에 푸시하면 GitHub Actions가 빌드·테스트 후 같은 이름의 태그와 릴리스를 자동으로 만듭니다.
 

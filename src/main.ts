@@ -1,9 +1,10 @@
-import { MarkdownView, Notice, Platform, Plugin, TFile, WorkspaceLeaf, moment } from "obsidian";
+import { MarkdownView, Notice, Plugin, TFile, WorkspaceLeaf, moment } from "obsidian";
 import { DEFAULT_SETTINGS, SuperLinkSettings, SuperLinkSettingTab } from "./settings";
 import { setLanguage, t } from "./i18n";
 import type { FormatOptions } from "./format";
 import { ImportModal } from "./importModal";
 import { findBackups } from "./supernoteFolder";
+import { loadNodeModules } from "./node";
 import { mirrorAvailable, mirrorToVault } from "./mirror";
 import { SuperLinkNoteListView, VIEW_TYPE_SUPERLINK_LIST } from "./noteList";
 import { NoteLink, baseNameOf, matchByDevicePath } from "./links";
@@ -29,6 +30,7 @@ export default class SuperLinkPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
+		await loadNodeModules();
 		setLanguage(this.settings.language);
 
 		this.registerView(VIEW_TYPE_SUPERLINK, (leaf) => new SuperLinkNoteView(leaf, this));
@@ -245,7 +247,7 @@ export default class SuperLinkPlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		const data = (await this.loadData()) ?? {};
+		const data = ((await this.loadData()) ?? {}) as Partial<SuperLinkSettings>;
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
 		// before 0.5.0 there was only an external folder; keep using it
 		if (data.supernoteLocation === undefined && data.noteFolder) this.settings.supernoteLocation = "external";
