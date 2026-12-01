@@ -16,7 +16,9 @@
 .superlink-template { width: 100%; font-family: var(--font-monospace); }
 .superlink-badge { margin-left: 8px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
 
-.superlink-viewer { display: flex; flex-direction: column; height: 100%; padding: 0 !important; outline: none; }
+.superlink-viewer { display: flex; flex-direction: column; height: 100%; outline: none; }
+/* more specific than Obsidian's own view padding rule */
+.workspace-leaf-content .view-content.superlink-viewer { padding: 0; }
 .superlink-viewer-bar { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--background-modifier-border); }
 .superlink-page-label { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
 .superlink-spacer { flex: 1; }
@@ -63,7 +65,7 @@
 .superlink-invert-on .superlink-toc-img { filter: invert(0.92) hue-rotate(180deg); }
 
 /* note list */
-.superlink-list { padding: 0 !important; }
+.workspace-leaf-content .view-content.superlink-list { padding: 0; }
 .superlink-list-head { display: flex; gap: 4px; padding: 8px; position: sticky; top: 0; background: var(--background-secondary); z-index: 1; }
 .superlink-list-search { flex: 1; min-width: 0; }
 .superlink-list-group { font-size: var(--font-ui-smaller); font-weight: 600; color: var(--text-muted); text-transform: uppercase; padding: 10px 10px 4px; }

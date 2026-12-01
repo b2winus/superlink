@@ -1,4 +1,5 @@
 import { App, Modal, Notice, Platform, Setting, ButtonComponent, FuzzySuggestModal, TFile } from "obsidian";
+import { formatTime } from "./util";
 import type SuperLinkPlugin from "./main";
 import { Backup, Book, parseSnbak } from "./snbak";
 import { BookPlan, Destination, Importer } from "./importer";
@@ -6,7 +7,6 @@ import type { NoteCandidate } from "./hub";
 import { t } from "./i18n";
 import { node } from "./node";
 import { findBackups } from "./supernoteFolder";
-import { moment } from "obsidian";
 
 /** Reads a file by absolute path (desktop only). */
 export function readLocalFile(path: string): Uint8Array {
@@ -63,7 +63,7 @@ export class ImportModal extends Modal {
 				const info = row.createDiv("superlink-book-info");
 				info.createDiv({ text: b.name, cls: "superlink-book-title" });
 				info.createDiv({
-					text: `${moment(b.mtime).format("YYYY-MM-DD HH:mm")} · ${b.kind === "vault" ? b.path : t().folderBadge}`,
+					text: `${formatTime(b.mtime, "YYYY-MM-DD HH:mm")} · ${b.kind === "vault" ? b.path : t().folderBadge}`,
 					cls: "superlink-book-sub",
 				});
 				const btn = row.createEl("button", { text: t().useThisBackup });

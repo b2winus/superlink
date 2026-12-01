@@ -1,4 +1,5 @@
-import { App, MarkdownView, Menu, Notice, Plugin, TFile, WorkspaceLeaf, moment } from "obsidian";
+import { App, MarkdownView, Menu, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { formatTime } from "./util";
 import { DEFAULT_SETTINGS, SuperLinkSettings, SuperLinkSettingTab } from "./settings";
 import { setLanguage, t } from "./i18n";
 import type { FormatOptions } from "./format";
@@ -30,7 +31,7 @@ export default class SuperLinkPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
-		await loadNodeModules();
+		loadNodeModules();
 		setLanguage(this.settings.language);
 
 		this.registerView(VIEW_TYPE_SUPERLINK, (leaf) => new SuperLinkNoteView(leaf, this));
@@ -160,7 +161,7 @@ export default class SuperLinkPlugin extends Plugin {
 			showPage: s.showPage,
 			showDate: s.showDate,
 			showCategory: s.showCategory,
-			formatDate: (ms) => moment(ms).format(s.dateFormat || "YYYY-MM-DD"),
+			formatDate: (ms) => formatTime(ms, s.dateFormat || "YYYY-MM-DD"),
 			pageLabel: t().pageLabel,
 			commentLabel: t().commentLabel,
 			handwritingLabel: t().handwritingLabel,

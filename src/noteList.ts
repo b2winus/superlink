@@ -1,4 +1,5 @@
-import { ItemView, Platform, WorkspaceLeaf, moment, setIcon, debounce } from "obsidian";
+import { ItemView, Platform, WorkspaceLeaf, setIcon, debounce } from "obsidian";
+import { formatTime } from "./util";
 import type SuperLinkPlugin from "./main";
 import { collectNotes, NoteItem } from "./noteView";
 import { t } from "./i18n";
@@ -163,7 +164,7 @@ export class SuperLinkNoteListView extends ItemView {
 		setIcon(icon, "notebook-pen");
 		const info = row.createDiv("superlink-list-info");
 		info.createDiv({ text: text.replace(/\.note$/i, ""), cls: "superlink-list-name" });
-		if (item.mtime) info.createDiv({ text: moment(item.mtime).format("YYYY-MM-DD HH:mm"), cls: "superlink-list-date" });
+		if (item.mtime) info.createDiv({ text: formatTime(item.mtime, "YYYY-MM-DD HH:mm"), cls: "superlink-list-date" });
 		row.onclick = (e) => void this.plugin.openNote(item.source, e.metaKey || e.ctrlKey);
 		row.setAttr("title", item.source.path);
 	}

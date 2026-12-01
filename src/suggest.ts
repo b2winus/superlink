@@ -1,5 +1,5 @@
 import { AbstractInputSuggest, App, TFolder } from "obsidian";
-import { node } from "./node";
+import { node, type DirEntry } from "./node";
 
 /** Suggests vault folders while typing in a settings text field. */
 export class FolderSuggest extends AbstractInputSuggest<string> {
@@ -58,7 +58,7 @@ export class PathSuggest extends AbstractInputSuggest<string> {
 		const dir = endsWithSep ? input : path.dirname(input);
 		const prefix = endsWithSep ? "" : path.basename(input).toLowerCase();
 
-		let entries: import("fs").Dirent[];
+		let entries: DirEntry[];
 		try {
 			entries = fs.readdirSync(dir, { withFileTypes: true });
 		} catch {

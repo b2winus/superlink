@@ -9,7 +9,9 @@ import { loadNodeModules } from "../src/node";
 import { DEFAULT_SETTINGS } from "../src/settings";
 
 test("mirrors .note and .snbak into the vault folder, one-way and incrementally", async () => {
-	await loadNodeModules();
+	// Electron exposes require on window; give the test the same
+	(globalThis as unknown as { window: unknown }).window ??= { require };
+	loadNodeModules();
 	files.clear();
 	const root = mkdtempSync(join(tmpdir(), "sn-"));
 	mkdirSync(join(root, "Note", "설교"), { recursive: true });

@@ -48,7 +48,7 @@ async function appleOcr(png: Uint8Array, languages: string): Promise<string> {
 	const n = node();
 	if (!appleOcrAvailable() || !n) throw new Error("Apple text recognition is only available in Obsidian for macOS.");
 	const { fs, os, path } = n;
-	const { execFile } = n.childProcess;
+	const cp = n.childProcess;
 
 	const dir = path.join(os.tmpdir(), "superlink-ocr");
 	fs.mkdirSync(dir, { recursive: true });
@@ -58,7 +58,7 @@ async function appleOcr(png: Uint8Array, languages: string): Promise<string> {
 	fs.writeFileSync(img, png);
 	try {
 		return await new Promise<string>((resolve, reject) => {
-			execFile(
+			cp.execFile(
 				"/usr/bin/osascript",
 				["-l", "JavaScript", script, img, languages || "ko-KR,en-US"],
 				{ timeout: 60_000, maxBuffer: 1024 * 1024 },

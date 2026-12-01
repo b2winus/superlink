@@ -19,7 +19,7 @@ import { t } from "./i18n";
 import { readLocalFile } from "./importModal";
 import type SuperLinkPlugin from "./main";
 import { inVaultFolder, supernoteRoot } from "./supernoteFolder";
-import { node } from "./node";
+import { node, type DirEntry } from "./node";
 
 export const VIEW_TYPE_SUPERLINK = "superlink-note-view";
 export const VIEW_TYPE_SUPERLINK_FILE = "superlink-note-file";
@@ -767,7 +767,7 @@ export function listLocalNotes(root: string): NoteItem[] {
 	const { fs, path: nodePath } = n;
 	const walk = (dir: string, depth: number) => {
 		if (depth > 8 || out.length > 5000) return;
-		let entries: import("fs").Dirent[];
+		let entries: DirEntry[];
 		try {
 			entries = fs.readdirSync(dir, { withFileTypes: true });
 		} catch {

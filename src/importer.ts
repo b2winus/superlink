@@ -1,4 +1,5 @@
-import { App, TFile, normalizePath, moment } from "obsidian";
+import { App, TFile, normalizePath } from "obsidian";
+import { formatTime } from "./util";
 import type { Backup, Book, Highlight } from "./snbak";
 import { alreadyImported, existingIds, FormatOptions, renderBookHeader, renderHighlight } from "./format";
 import { candidateFrom, findHub, HubMatch, LEGACY_HUB_HEADINGS, NoteCandidate } from "./hub";
@@ -6,7 +7,7 @@ import { appendToSubsection, type SectionSpec } from "./highlightsSection";
 import { BookMeta, isbnFromFileName, readEpubMeta } from "./bookMeta";
 import { matchByDevicePath } from "./links";
 import { supernoteRoot } from "./supernoteFolder";
-import { node } from "./node";
+import { node, type DirEntry } from "./node";
 import { renderHandwrite } from "./render";
 import { recognize } from "./ocr";
 import type { SuperLinkSettings } from "./settings";
@@ -118,7 +119,7 @@ export class Importer {
 			const { fs, path: nodePath } = n;
 			const walk = (dir: string, depth: number) => {
 				if (depth > 8 || out.length > 20000) return;
-				let entries: import("fs").Dirent[];
+				let entries: DirEntry[];
 				try {
 					entries = fs.readdirSync(dir, { withFileTypes: true });
 				} catch {
@@ -285,7 +286,7 @@ export class Importer {
 			blocks.push(renderHighlight(h, hw.image, this.fmt, hw.text));
 		}
 		const body = blocks.join("\n\n");
-		const today = moment().format("YYYY-MM-DD");
+		const today = formatTime(undefined, "YYYY-MM-DD");
 
 		if (dest.kind === "hub") {
 			const spec = this.hubSpec();

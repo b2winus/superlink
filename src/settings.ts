@@ -1,4 +1,5 @@
-import { App, Notice, Platform, PluginSettingTab, Setting, moment, requireApiVersion } from "obsidian";
+import { App, Notice, Platform, PluginSettingTab, Setting, requireApiVersion } from "obsidian";
+import { formatTime } from "./util";
 import type { SettingDefinitionItem } from "obsidian";
 import { FolderSuggest, PathSuggest } from "./suggest";
 import { OcrEngine, appleOcrAvailable, recognize } from "./ocr";
@@ -163,7 +164,7 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 		this.previewEl.setText(
 			renderHighlight(SAMPLE, "", {
 				...this.plugin.formatOptions(),
-				formatDate: (ms) => moment(ms).format(this.s.dateFormat),
+				formatDate: (ms) => formatTime(ms, this.s.dateFormat),
 			}),
 		);
 	}

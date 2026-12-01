@@ -1,4 +1,5 @@
-import { moment } from "obsidian";
+import { appLocale } from "./util";
+
 
 const en = {
 	// commands
@@ -628,7 +629,7 @@ export type Lang = "auto" | "ko" | "en" | "zh";
 let current: Strings = en;
 
 export function setLanguage(lang: Lang): void {
-	const locale = moment.locale();
+	const locale = appLocale();
 	const resolved = lang === "auto" ? (locale.startsWith("ko") ? "ko" : locale.startsWith("zh") ? "zh" : "en") : lang;
 	current = resolved === "ko" ? ko : resolved === "zh" ? zh : en;
 }

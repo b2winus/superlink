@@ -183,6 +183,15 @@ You can also right-click a `.note` file in the vault → "Open in SuperLink view
 
 ---
 
+## What SuperLink accesses
+SuperLink only reaches outside the vault for features you turn on, and only on desktop:
+- **Files outside the vault** (Node.js `fs`): reads `.note`, `.snbak` and EPUB files from the Supernote folder you set as "Outside the vault", and copies them into the vault when mirroring is on. It never deletes or changes files there.
+- **Running a system command** (`child_process`): only for **Apple text recognition** of handwritten comments, which runs macOS's built-in `/usr/bin/osascript` with a small script that calls the Vision framework. Not used if you choose image-only or the Claude API.
+- **Network**: only the Claude API (`api.anthropic.com`), and only when you choose it for handwriting recognition and enter your own API key.
+- **Clipboard**: only when you press the copy button in the viewer.
+
+On iPad and phones none of the first two are available, and SuperLink works with vault files only.
+
 ## Known limitations
 - Digest comments typed with the keyboard are supported but not yet verified with real device data.
 - Recognized text in the viewer appears only for notes with handwriting recognition turned on on the device.

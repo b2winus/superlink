@@ -1,6 +1,6 @@
 import { App, Platform, TFile, TFolder, normalizePath } from "obsidian";
 import type { SuperLinkSettings } from "./settings";
-import { node } from "./node";
+import { node, type DirEntry } from "./node";
 
 /**
  * Where the user's synced Supernote data lives. Usually a folder with the device's
@@ -84,7 +84,7 @@ function scanFsBackups(root: string): BackupFile[] {
 	const { fs, path: nodePath } = n;
 	const walk = (dir: string, depth: number) => {
 		if (depth > 3) return;
-		let entries: import("fs").Dirent[];
+		let entries: DirEntry[];
 		try {
 			entries = fs.readdirSync(dir, { withFileTypes: true });
 		} catch {
