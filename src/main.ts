@@ -1,4 +1,4 @@
-import { MarkdownView, Notice, Plugin, TFile, WorkspaceLeaf, moment } from "obsidian";
+import { App, MarkdownView, Menu, Notice, Plugin, TFile, WorkspaceLeaf, moment } from "obsidian";
 import { DEFAULT_SETTINGS, SuperLinkSettings, SuperLinkSettingTab } from "./settings";
 import { setLanguage, t } from "./i18n";
 import type { FormatOptions } from "./format";
@@ -56,8 +56,13 @@ export default class SuperLinkPlugin extends Plugin {
 			}
 		}
 
-		this.addRibbonIcon("book-down", t().ribbonImport, () => new ImportModal(this.app, this).open());
-		this.addRibbonIcon("notebook-tabs", t().ribbonList, () => void this.openNoteList());
+		// One ribbon icon: click = the chosen action, right-click = menu with every action
+		this.ribbonEl = this.addRibbonIcon("notebook-tabs", "SuperLink", (evt) => this.onRibbonClick(evt));
+		this.registerDomEvent(this.ribbonEl, "contextmenu", (evt) => {
+			evt.preventDefault();
+			this.ribbonMenu().showAtMouseEvent(evt);
+		});
+		this.updateRibbon();
 
 		this.addCommand({
 			id: "open-note-list",
@@ -109,6 +114,40 @@ export default class SuperLinkPlugin extends Plugin {
 		this.registerInterval(window.setInterval(() => void this.runMirror(false), 5 * 60 * 1000));
 
 		this.addSettingTab(new SuperLinkSettingTab(this.app, this));
+	}
+
+	private ribbonEl: HTMLElement | null = null;
+
+	private onRibbonClick(evt: MouseEvent): void {
+		const action = this.settings.ribbonClick;
+		if (action === "import") new ImportModal(this.app, this).open();
+		else if (action === "menu") this.ribbonMenu().showAtMouseEvent(evt);
+		else void this.openNoteList();
+	}
+
+	/** Tooltip follows the click setting (language too). */
+	updateRibbon(): void {
+		if (!this.ribbonEl) return;
+		const left = { list: t().ribbonClickList, import: t().ribbonClickImport, menu: t().ribbonClickMenu }[this.settings.ribbonClick];
+		this.ribbonEl.setAttr("aria-label", t().ribbonTooltip(left));
+	}
+
+	private ribbonMenu(): Menu {
+		const menu = new Menu();
+		const item = (title: string, icon: string, run: () => void) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(run));
+		item(t().cmdOpenList, "notebook-tabs", () => void this.openNoteList());
+		item(t().cmdOpenNote, "file-search", () => this.pickNote());
+		menu.addSeparator();
+		item(t().cmdImport, "book-down", () => new ImportModal(this.app, this).open());
+		item(t().cmdImportLast, "history", () => void this.reimportLast());
+		if (mirrorAvailable(this.settings)) item(t().cmdMirror, "folder-sync", () => void this.runMirror(true));
+		menu.addSeparator();
+		item(t().menuSettings, "settings", () => {
+			const setting = (this.app as App & { setting?: { open(): void; openTabById(id: string): void } }).setting;
+			setting?.open();
+			setting?.openTabById(this.manifest.id);
+		});
+		return menu;
 	}
 
 	formatOptions(): FormatOptions {

@@ -41,6 +41,8 @@ export interface SuperLinkSettings {
 	mirrorManifest: Record<string, number>;
 	registerNoteExtension: boolean;
 	viewerShowSidebar: boolean;
+	/** What a left click on the ribbon icon does (right-click always shows the menu) */
+	ribbonClick: "list" | "import" | "menu";
 	viewerInvert: "auto" | "on" | "off";
 	viewerAutoRefresh: boolean;
 	insertSourceCaption: boolean;
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: SuperLinkSettings = {
 	mirrorManifest: {},
 	registerNoteExtension: false,
 	viewerShowSidebar: true,
+	ribbonClick: "list",
 	viewerInvert: "auto",
 	viewerAutoRefresh: true,
 	insertSourceCaption: true,
@@ -262,7 +265,22 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 									s.language = v as Lang;
 									setLanguage(s.language);
 								},
-								() => this.redraw(),
+								() => {
+									this.plugin.updateRibbon();
+									this.redraw();
+								},
+							),
+					},
+					{
+						name: t().sRibbonClick,
+						desc: t().sRibbonClickDesc,
+						render: (st) =>
+							this.dropdown(
+								st,
+								{ list: t().ribbonClickList, import: t().ribbonClickImport, menu: t().ribbonClickMenu },
+								() => s.ribbonClick,
+								(v) => (s.ribbonClick = v as SuperLinkSettings["ribbonClick"]),
+								() => this.plugin.updateRibbon(),
 							),
 					},
 				],
