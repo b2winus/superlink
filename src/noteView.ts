@@ -14,6 +14,7 @@ import {
 import type { SupernoteX } from "supernote-typescript";
 import { cropRegion, enqueue, parseNote, renderPageWhite, resizeToWidth, toPng } from "./render";
 import { buildToc, TocEntry } from "./toc";
+import { extractLinks, NoteLink, pageForId } from "./links";
 import { t } from "./i18n";
 import { readLocalFile } from "./importModal";
 import type SuperLinkPlugin from "./main";
@@ -34,8 +35,18 @@ export function sourceName(source: NoteSource): string {
 	return (source.path.split(/[\\/]/).pop() ?? source.path).replace(/\.note$/i, "").normalize("NFC");
 }
 
+export interface ViewerHost {
+	getSource(): NoteSource | null;
+	followLink(link: NoteLink): void;
+	back(): void;
+}
+
 /** The page viewer UI, shared by the standalone view and the file view. */
 class NoteViewer {
+	private links: NoteLink[] = [];
+	private wrapEl!: HTMLElement;
+	private overlayEl!: HTMLElement;
+	private backBtn!: HTMLElement;
 	private note: SupernoteX | null = null;
 	private toc: TocEntry[] = [];
 	private page = 1;
@@ -66,7 +77,7 @@ class NoteViewer {
 	constructor(
 		private root: HTMLElement,
 		private plugin: SuperLinkPlugin,
-		private getSource: () => NoteSource | null,
+		private host: ViewerHost,
 	) {
 		this.showSide = plugin.settings.viewerShowSidebar;
 	}
@@ -84,6 +95,8 @@ class NoteViewer {
 			b.onclick = fn;
 			return b;
 		};
+		this.backBtn = btn(bar, "arrow-left", t().back, () => this.host.back());
+		this.backBtn.hide();
 		btn(bar, "panel-left", t().toggleSidebar, () => {
 			this.showSide = !this.showSide;
 			this.sideEl.toggle(this.showSide);
@@ -125,8 +138,10 @@ class NoteViewer {
 		const main = body.createDiv("superlink-main");
 		this.statusEl = main.createDiv({ cls: "superlink-status" });
 		this.scroller = main.createDiv("superlink-page-scroller");
-		this.imgEl = this.scroller.createEl("img", { cls: "superlink-page" });
-		this.imgEl.style.width = "100%";
+		this.wrapEl = this.scroller.createDiv("superlink-page-wrap");
+		this.wrapEl.style.width = "100%";
+		this.imgEl = this.wrapEl.createEl("img", { cls: "superlink-page" });
+		this.overlayEl = this.wrapEl.createDiv("superlink-link-layer");
 		this.textEl = main.createEl("pre", { cls: "superlink-text" });
 		this.textEl.hide();
 
@@ -144,6 +159,7 @@ class NoteViewer {
 			if (e.target instanceof HTMLInputElement) return;
 			const mod = e.metaKey || e.ctrlKey;
 			if (e.key === "ArrowRight" || e.key === "PageDown") void this.go(this.page + 1);
+			else if (e.key === "ArrowLeft" && e.altKey) this.host.back();
 			else if (e.key === "ArrowLeft" || e.key === "PageUp") void this.go(this.page - 1);
 			else if (mod && (e.key === "=" || e.key === "+")) this.stepZoom(1);
 			else if (mod && e.key === "-") this.stepZoom(-1);
@@ -164,12 +180,22 @@ class NoteViewer {
 		return this.page;
 	}
 
+	/** 1-indexed page for a Supernote PAGEID in the loaded note. */
+	pageForId(pageId: string | null): number | null {
+		return this.note ? pageForId(this.note.pages as Array<{ PAGEID?: unknown }>, pageId) : null;
+	}
+
+	setCanGoBack(can: boolean): void {
+		this.backBtn.toggle(can);
+	}
+
 	/** Loads (or reloads) note bytes. Keeps the current page when reloading. */
 	async load(bytes: Uint8Array, startPage = 1, reloading = false): Promise<void> {
 		this.generation++;
 		this.clearUrls();
 		this.note = parseNote(bytes);
 		this.toc = buildToc(this.note as unknown as Parameters<typeof buildToc>[0]);
+		this.links = extractLinks(this.note as unknown as Parameters<typeof extractLinks>[0]);
 		const n = this.note.pages.length || 1;
 		this.page = Math.min(Math.max(1, startPage), n);
 		if (this.showSide) this.renderSide();
@@ -221,21 +247,55 @@ class NoteViewer {
 		if (token !== this.renderToken) return;
 		this.statusEl.setText("");
 		this.imgEl.src = url;
+		this.renderLinks();
 		this.scroller.scrollTop = 0;
+	}
+
+	/** Places a clickable area over every link drawn on the current page. */
+	private renderLinks(): void {
+		this.overlayEl.empty();
+		const note = this.note;
+		if (!note) return;
+		const W = note.pageWidth;
+		const H = note.pageHeight;
+		for (const link of this.links) {
+			if (link.page !== this.page) continue;
+			const [x, y, w, h] = link.rect;
+			const a = this.overlayEl.createEl("a", { cls: `superlink-link superlink-link-${link.target.kind}` });
+			a.style.left = `${(x / W) * 100}%`;
+			a.style.top = `${(y / H) * 100}%`;
+			a.style.width = `${(w / W) * 100}%`;
+			a.style.height = `${(h / H) * 100}%`;
+			a.setAttr("aria-label", this.linkTooltip(link));
+			a.onclick = (e) => {
+				e.preventDefault();
+				this.host.followLink(link);
+			};
+		}
+	}
+
+	private linkTooltip(link: NoteLink): string {
+		const target = link.target;
+		if (target.kind === "url") return target.url;
+		if (target.kind === "note" && target.sameNote) {
+			const p = this.pageForId(target.pageId);
+			return p ? t().linkToPage(p) : t().linkThisNote;
+		}
+		return t().linkTo(link.label);
 	}
 
 	// ---------- zoom
 
 	private setZoom(z: number): void {
 		this.zoom = z;
-		this.imgEl.style.width = z === 0 ? "100%" : `${Math.round((this.note?.pageWidth ?? 1404) * z)}px`;
-		this.imgEl.toggleClass("superlink-zoomed", z !== 0);
+		this.wrapEl.style.width = z === 0 ? "100%" : `${Math.round((this.note?.pageWidth ?? 1404) * z)}px`;
+		this.wrapEl.toggleClass("superlink-zoomed", z !== 0);
 		this.updateZoomLabel();
 	}
 
 	private stepZoom(dir: 1 | -1): void {
 		const pageW = this.note?.pageWidth ?? 1404;
-		const current = this.zoom === 0 ? this.imgEl.clientWidth / pageW || 0.5 : this.zoom;
+		const current = this.zoom === 0 ? this.wrapEl.clientWidth / pageW || 0.5 : this.zoom;
 		const next =
 			dir > 0 ? ZOOM_STEPS.find((s) => s > current + 0.01) : [...ZOOM_STEPS].reverse().find((s) => s < current - 0.01);
 		if (next) this.setZoom(next);
@@ -369,7 +429,7 @@ class NoteViewer {
 
 	private async insert(what: "text" | "image" | "both"): Promise<void> {
 		const note = this.note;
-		const source = this.getSource();
+		const source = this.host.getSource();
 		if (!note || !source) return;
 		const target = this.plugin.lastMarkdownView();
 		if (!target) {
@@ -489,10 +549,15 @@ export class SuperLinkNoteView extends ItemView {
 	private viewer: NoteViewer;
 	private source: NoteSource | null = null;
 	private watcher: NoteWatcher;
+	private history: { source: NoteSource; page: number }[] = [];
 
-	constructor(leaf: WorkspaceLeaf, plugin: SuperLinkPlugin) {
+	constructor(leaf: WorkspaceLeaf, private plugin: SuperLinkPlugin) {
 		super(leaf);
-		this.viewer = new NoteViewer(this.contentEl, plugin, () => this.source);
+		this.viewer = new NoteViewer(this.contentEl, plugin, {
+			getSource: () => this.source,
+			followLink: (link) => void this.followLink(link),
+			back: () => void this.back(),
+		});
 		this.viewer.build();
 		this.watcher = new NoteWatcher(
 			this,
@@ -516,14 +581,22 @@ export class SuperLinkNoteView extends ItemView {
 		return { source: this.source, page: this.viewer.currentPage };
 	}
 
-	async setState(state: { source?: NoteSource; page?: number }, result: ViewStateResult): Promise<void> {
+	async setState(
+		state: { source?: NoteSource; page?: number; pageId?: string | null; keepHistory?: boolean },
+		result: ViewStateResult,
+	): Promise<void> {
 		if (state?.source) {
+			const sameFile = this.source && this.source.kind === state.source.kind && this.source.path === state.source.path;
+			if (!state.keepHistory && !sameFile) this.history = [];
 			this.source = state.source;
 			try {
 				await this.viewer.load(await this.read(), state.page ?? 1);
+				const byId = this.viewer.pageForId(state.pageId ?? null);
+				if (byId) await this.viewer.go(byId);
 			} catch (e) {
 				new Notice(`SuperLink: ${(e as Error).message}`);
 			}
+			this.viewer.setCanGoBack(this.history.length > 0);
 			this.watcher.watchFs(this.source.kind === "fs" ? this.source.path : null);
 			(this.leaf as unknown as { updateHeader?: () => void }).updateHeader?.();
 		}
@@ -536,6 +609,53 @@ export class SuperLinkNoteView extends ItemView {
 		const f = this.app.vault.getAbstractFileByPath(s.path);
 		if (!(f instanceof TFile)) throw new Error(`${s.path} not found`);
 		return new Uint8Array(await this.app.vault.readBinary(f));
+	}
+
+	private pushHistory(): void {
+		if (!this.source) return;
+		this.history.push({ source: this.source, page: this.viewer.currentPage });
+		if (this.history.length > 50) this.history.shift();
+		this.viewer.setCanGoBack(true);
+	}
+
+	async followLink(link: NoteLink): Promise<void> {
+		const target = link.target;
+		if (target.kind === "note" && target.sameNote) {
+			const page = this.viewer.pageForId(target.pageId);
+			if (!page) {
+				new Notice(t().linkPageMissing);
+				return;
+			}
+			this.pushHistory();
+			await this.viewer.go(page);
+			return;
+		}
+		const resolved = this.plugin.resolveLink(link);
+		if (resolved.kind === "note") {
+			this.pushHistory();
+			await this.leaf.setViewState({
+				type: VIEW_TYPE_SUPERLINK,
+				active: true,
+				state: { source: resolved.source, page: 1, pageId: resolved.pageId, keepHistory: true },
+			});
+		} else {
+			this.plugin.openResolved(resolved);
+		}
+	}
+
+	async back(): Promise<void> {
+		const prev = this.history.pop();
+		this.viewer.setCanGoBack(this.history.length > 0);
+		if (!prev) return;
+		if (this.source && prev.source.kind === this.source.kind && prev.source.path === this.source.path) {
+			await this.viewer.go(prev.page);
+		} else {
+			await this.leaf.setViewState({
+				type: VIEW_TYPE_SUPERLINK,
+				active: true,
+				state: { source: prev.source, page: prev.page, keepHistory: true },
+			});
+		}
 	}
 
 	async reload(): Promise<void> {
@@ -562,9 +682,33 @@ export class SuperLinkNoteFileView extends FileView {
 	private viewer: NoteViewer;
 	private watcher: NoteWatcher;
 
+	private pageHistory: number[] = [];
+
 	constructor(leaf: WorkspaceLeaf, plugin: SuperLinkPlugin) {
 		super(leaf);
-		this.viewer = new NoteViewer(this.contentEl, plugin, () => (this.file ? { kind: "vault", path: this.file.path } : null));
+		const source = (): NoteSource | null => (this.file ? { kind: "vault", path: this.file.path } : null);
+		this.viewer = new NoteViewer(this.contentEl, plugin, {
+			getSource: source,
+			followLink: (link) => {
+				if (link.target.kind === "note" && link.target.sameNote) {
+					const page = this.viewer.pageForId(link.target.pageId);
+					if (!page) return void new Notice(t().linkPageMissing);
+					this.pageHistory.push(this.viewer.currentPage);
+					this.viewer.setCanGoBack(true);
+					void this.viewer.go(page);
+				} else {
+					// other notes open in the SuperLink viewer
+					const r = plugin.resolveLink(link);
+					if (r.kind === "note") void plugin.openNote(r.source, true, r.pageId);
+					else plugin.openResolved(r);
+				}
+			},
+			back: () => {
+				const p = this.pageHistory.pop();
+				this.viewer.setCanGoBack(this.pageHistory.length > 0);
+				if (p) void this.viewer.go(p);
+			},
+		});
 		this.viewer.build();
 		this.watcher = new NoteWatcher(
 			this,
@@ -583,6 +727,8 @@ export class SuperLinkNoteFileView extends FileView {
 		return ext === "note";
 	}
 	async onLoadFile(file: TFile): Promise<void> {
+		this.pageHistory = [];
+		this.viewer.setCanGoBack(false);
 		await this.viewer.load(new Uint8Array(await this.app.vault.readBinary(file)));
 	}
 	async reload(): Promise<void> {

@@ -143,6 +143,13 @@ const en = {
 	invertOff: "Never",
 	sAutoRefresh: "Refresh when the note changes",
 	sAutoRefreshDesc: "Redraw the open note when sync updates the file (vault notes instantly, Supernote folder every 2 seconds).",
+	back: "Back (Alt+←)",
+	linkToPage: (p: number) => `Go to page ${p}`,
+	linkThisNote: "Link in this note",
+	linkTo: (name: string) => `Open ${name}`,
+	linkPageMissing: "The linked page no longer exists in this note.",
+	linkMissing: (name: string) =>
+		`Couldn't find “${name}”. Put it in the vault or in the Supernote folder set in SuperLink settings.`,
 	sInsertCaption: "Add source when inserting",
 	sInsertCaptionDesc: "Adds “— note name, p.3” under inserted text or images.",
 };
@@ -286,6 +293,12 @@ const ko: Strings = {
 	invertOff: "사용 안 함",
 	sAutoRefresh: "노트가 바뀌면 새로고침",
 	sAutoRefreshDesc: "동기화로 파일이 바뀌면 열린 노트를 다시 그립니다 (보관소 노트는 즉시, Supernote 폴더는 2초마다 확인).",
+	back: "뒤로 (Alt+←)",
+	linkToPage: (p) => `${p}페이지로 이동`,
+	linkThisNote: "이 노트 안의 링크",
+	linkTo: (name) => `${name} 열기`,
+	linkPageMissing: "링크된 페이지가 이 노트에 더 이상 없습니다.",
+	linkMissing: (name) => `“${name}”을(를) 찾을 수 없습니다. 보관소나 SuperLink 설정의 Supernote 폴더에 넣어 주세요.`,
 	sInsertCaption: "넣을 때 출처 표시",
 	sInsertCaptionDesc: "넣은 텍스트·이미지 아래에 “— 노트 이름, p.3”을 붙입니다.",
 };

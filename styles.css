@@ -76,3 +76,10 @@
 .superlink-list-name { font-size: var(--font-ui-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .superlink-list-date { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .superlink-list-empty { padding: 12px; color: var(--text-muted); font-size: var(--font-ui-small); }
+
+/* links */
+.superlink-page-wrap { position: relative; margin: 0 auto; }
+.superlink-page-wrap .superlink-page { width: 100%; }
+.superlink-link-layer { position: absolute; inset: 0; pointer-events: none; }
+.superlink-link { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 3px; border: 1.5px dashed transparent; }
+.superlink-link:hover { border-color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 12%, transparent); }

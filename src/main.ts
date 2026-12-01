@@ -4,6 +4,13 @@ import { setLanguage, t } from "./i18n";
 import type { FormatOptions } from "./format";
 import { ImportModal, readLocalFile } from "./importModal";
 import { SuperLinkNoteListView, VIEW_TYPE_SUPERLINK_LIST } from "./noteList";
+import { NoteLink, baseNameOf, matchByDevicePath } from "./links";
+
+export type ResolvedLink =
+	| { kind: "note"; source: NoteSource; pageId: string | null }
+	| { kind: "url"; url: string }
+	| { kind: "vaultFile"; path: string }
+	| { kind: "missing"; name: string };
 import {
 	NotePickerModal,
 	NoteSource,
@@ -136,11 +143,34 @@ export default class SuperLinkPlugin extends Plugin {
 	 * Opens a note in the viewer. Reuses an open SuperLink viewer; otherwise opens one in a
 	 * split to the right. `newPane` forces a new split.
 	 */
-	async openNote(source: NoteSource, newPane = false): Promise<void> {
+	async openNote(source: NoteSource, newPane = false, pageId: string | null = null): Promise<void> {
 		const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_SUPERLINK)[0];
 		const leaf = existing && !newPane ? existing : this.app.workspace.getLeaf("split", "vertical");
-		await leaf.setViewState({ type: VIEW_TYPE_SUPERLINK, active: true, state: { source, page: 1 } });
+		await leaf.setViewState({ type: VIEW_TYPE_SUPERLINK, active: true, state: { source, page: 1, pageId } });
 		await this.app.workspace.revealLeaf(leaf);
+	}
+
+	/** Works out where a link in a Supernote note points on this computer. */
+	resolveLink(link: NoteLink): ResolvedLink {
+		const target = link.target;
+		if (target.kind === "url") return { kind: "url", url: target.url };
+		if (target.kind === "note") {
+			const candidates = collectNotes(this).map((i) => ({ path: i.source.path, source: i.source }));
+			const hit = matchByDevicePath(target.devicePath, candidates);
+			if (hit) return { kind: "note", source: hit.source, pageId: target.pageId };
+			return { kind: "missing", name: baseNameOf(target.devicePath) };
+		}
+		// a document (PDF, EPUB…): look for it in the vault
+		const files = this.app.vault.getFiles().map((f) => ({ path: f.path }));
+		const hit = matchByDevicePath(target.devicePath, files);
+		return hit ? { kind: "vaultFile", path: hit.path } : { kind: "missing", name: baseNameOf(target.devicePath) };
+	}
+
+	openResolved(r: ResolvedLink): void {
+		if (r.kind === "url") window.open(r.url);
+		else if (r.kind === "vaultFile") void this.app.workspace.openLinkText(r.path, "", "tab");
+		else if (r.kind === "note") void this.openNote(r.source, false, r.pageId);
+		else new Notice(t().linkMissing(r.name), 8000);
 	}
 
 	/** Shows the Supernote note list in the left sidebar. */
