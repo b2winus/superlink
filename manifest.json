@@ -1,7 +1,7 @@
 {
 	"id": "superlink",
 	"name": "SuperLink",
-	"version": "0.7.0",
+	"version": "0.7.1",
 	"minAppVersion": "1.7.2",
 	"description": "Link your Supernote reading to your vault: highlights, digests, and handwritten notes in one place.",
 	"author": "Paul Hong",

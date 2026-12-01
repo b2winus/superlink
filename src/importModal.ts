@@ -206,8 +206,18 @@ export class ImportModal extends Modal {
 		change.onclick = (e) => {
 			e.preventDefault();
 			e.stopPropagation();
-			new BookNotePicker(this.app, this.importer.bookNotes(), (choice) => void this.setDest(r, choice)).open();
+			new BookNotePicker(this.app, this.importer.bookNotes(), this.importer.canCreateBookNotes(), (choice) => void this.setDest(r, choice)).open();
 		};
+		// no book note yet: Bookdrop (if installed) can make one
+		if (dest.kind === "superlink" && this.plugin.settings.writeTo === "bookNote" && this.importer.canCreateBookNotes()) {
+			const mk = d.createDiv({ cls: "superlink-dest-suggest" });
+			const a = mk.createEl("a", { text: t().createWithBookdrop });
+			a.onclick = (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				void this.setDest(r, "bookdrop");
+			};
+		}
 		// a likely book note found by a partial title match: offer it, never use it silently
 		if (dest.kind === "superlink" && r.plan.suggestions.length) {
 			const s0 = r.plan.suggestions[0];
@@ -222,9 +232,19 @@ export class ImportModal extends Modal {
 		}
 	}
 
-	private async setDest(r: (typeof this.rows)[number], choice: TFile | "superlink" | "skip"): Promise<void> {
+	private async setDest(r: (typeof this.rows)[number], choice: TFile | "superlink" | "skip" | "bookdrop"): Promise<void> {
 		let dest: Destination;
-		if (choice === "skip") dest = { kind: "skip" };
+		if (choice === "bookdrop") {
+			let file: TFile | null = null;
+			try {
+				file = await this.importer.createBookNote(r.book, r.plan.meta);
+			} catch (e) {
+				console.error(e);
+				new Notice(`SuperLink: ${(e as Error).message}`);
+			}
+			if (!file) return; // cancelled in Bookdrop
+			dest = { kind: "hub", file, how: "manual" };
+		} else if (choice === "skip") dest = { kind: "skip" };
 		else if (choice === "superlink") dest = { kind: "superlink", file: null };
 		else dest = { kind: "hub", file: choice, how: "manual" };
 		r.plan.dest = dest;
@@ -273,26 +293,29 @@ export class ImportModal extends Modal {
 	}
 }
 
-type PickerItem = { kind: "note"; c: NoteCandidate<TFile> } | { kind: "superlink" } | { kind: "skip" };
+type PickerItem = { kind: "note"; c: NoteCandidate<TFile> } | { kind: "superlink" } | { kind: "skip" } | { kind: "bookdrop" };
 
 /** Lets the user pick which book note a Supernote book belongs to. */
 class BookNotePicker extends FuzzySuggestModal<PickerItem> {
 	constructor(
 		app: App,
 		private notes: NoteCandidate<TFile>[],
-		private onPick: (choice: TFile | "superlink" | "skip") => void,
+		private canCreate: boolean,
+		private onPick: (choice: TFile | "superlink" | "skip" | "bookdrop") => void,
 	) {
 		super(app);
 		this.setPlaceholder(t().pickBookNote);
 	}
 	getItems(): PickerItem[] {
 		return [
+			...(this.canCreate ? [{ kind: "bookdrop" as const }] : []),
 			{ kind: "superlink" },
 			{ kind: "skip" },
 			...this.notes.map((c) => ({ kind: "note" as const, c })),
 		];
 	}
 	getItemText(i: PickerItem): string {
+		if (i.kind === "bookdrop") return t().optBookdropNew;
 		if (i.kind === "superlink") return t().optSuperlinkNote;
 		if (i.kind === "skip") return t().optSkip;
 		return `${i.c.title} ${i.c.authors.join(" ")} ${i.c.path}`;

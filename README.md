@@ -86,7 +86,10 @@ SuperLink는 **Supernote 폴더** 하나를 기준으로 움직입니다. Supern
 - 제목이 비슷하기만 한 노트는 자동으로 쓰지 않고 "책 노트 ‘…’일까요? [연결]"로 물어봅니다.
 - 가져오기 창에서 책마다 들어갈 곳(→ 책 노트 이름과 찾은 방법)이 보이고, **바꾸기…**로 다른 책 노트, 별도 SuperLink 노트, 가져오지 않기 중에서 고를 수 있습니다.
 - SuperLink는 그 섹션 안에만 쓰고, 노트의 나머지(인용·메모·Bookdrop 속성)는 건드리지 않습니다. 속성은 `superlink_book`, `highlights_supernote`(Highlight 수)만 쓰고, 노트에 `calibre_uuid`가 없으면 채워 둡니다.
-- 책 노트가 없는 책은 지금처럼 Highlight 폴더에 **SuperLink 노트**를 따로 만듭니다 (EPUB에서 읽은 저자·ISBN·Calibre ID도 함께 저장).
+- 섹션이 아직 없으면 Bookdrop의 `## 메모` 바로 위에 만듭니다 (ExCalibre의 `## Calibre Highlights`와 같은 자리 규칙). 그래서 책 노트는 인용 → Highlight → 메모 순서로 정리됩니다.
+- **책 노트가 없는 책:** Bookdrop 0.7 이상이 켜져 있으면 가져오기 창에 **Bookdrop으로 책 노트 만들기**가 나옵니다(**바꾸기…** 목록에도 있음). ISBN이 있으면 바로 찾아 만들고, 없으면 제목이 들어간 Bookdrop 검색 창이 열립니다. 새 책 노트에는 Calibre ID도 저장됩니다.
+- **읽는 중으로:** 책 노트에 Highlight가 새로 들어가면 Bookdrop에 알려, ‘읽기 전’인 책은 ‘읽는 중’이 됩니다 (Bookdrop 설정에서 끌 수 있음).
+- Bookdrop이 없거나 꺼져 있으면, 책 노트가 없는 책은 지금처럼 Highlight 폴더에 **SuperLink 노트**를 따로 만듭니다 (EPUB에서 읽은 저자·ISBN·Calibre ID도 함께 저장).
 - 설정 → **Highlight를 넣을 곳**에서 "항상 별도의 SuperLink 노트에"로 바꿀 수 있고, 섹션 제목도 바꿀 수 있습니다.
 - 예전에 SuperLink 노트로 가져온 책이 Bookdrop 노트와 연결되면, Highlight 전체가 책 노트로 새로 들어갑니다. 예전 SuperLink 노트는 지우지 않으니 확인 후 직접 지워 주세요.
 

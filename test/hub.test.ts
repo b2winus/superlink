@@ -65,7 +65,11 @@ test("appends inside the SuperLink section only", () => {
 	const out = appendToSection(note, "Supernote 하일라이트", "%% superlink:2 %%\n> new");
 	assert.equal(out, "---\ntitle: A\n---\n# A\n\n## 인용\n\n> q\n\n## Supernote 하일라이트\n\n%% superlink:1 %%\n> old\n\n%% superlink:2 %%\n> new\n\n## 메모\n\n내 메모\n");
 	const created = appendToSection("# A\n\n## 메모\n\nx\n", "Supernote 하일라이트", "> h");
-	assert.equal(created, "# A\n\n## 메모\n\nx\n\n## Supernote 하일라이트\n\n> h\n");
+	// a new section goes above Bookdrop's memo section (same place ExCalibre uses)
+	assert.equal(created, "# A\n\n## Supernote 하일라이트\n\n> h\n\n## 메모\n\nx\n");
+	const english = appendToSection("# A\n\n## Quotes\n\n## Notes\n", "Supernote Highlights", "> h");
+	assert.equal(english, "# A\n\n## Quotes\n\n## Supernote Highlights\n\n> h\n\n## Notes\n");
+	assert.equal(appendToSection("# A\n", "Supernote Highlights", "> h"), "# A\n\n## Supernote Highlights\n\n> h\n");
 	const fenced = appendToSection("```\n## Supernote 하일라이트\n```\n", "Supernote 하일라이트", "> h");
 	assert.match(fenced, /```\n\n## Supernote 하일라이트\n\n> h\n$/);
 });

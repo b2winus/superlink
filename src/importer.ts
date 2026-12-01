@@ -9,6 +9,7 @@ import { node } from "./node";
 import { renderHandwrite } from "./render";
 import { recognize } from "./ocr";
 import type { SuperLinkSettings } from "./settings";
+import { bookdropApi } from "./bookdrop";
 
 /** Where a book's highlights go. */
 export type Destination =
@@ -59,6 +60,42 @@ export class Importer {
 			this.candidates.push(c);
 			if (c.isSuperlinkNote) this.legacy.set(c.superlinkKey, f);
 		}
+	}
+
+	/**
+	 * Asks Bookdrop to make the book note (ISBN lookup, or its search window with the title filled in).
+	 * Returns null when Bookdrop isn't available or the user cancels. The new note joins the index.
+	 */
+	async createBookNote(book: Book, meta: BookMeta | null): Promise<TFile | null> {
+		const api = bookdropApi(this.app);
+		if (!api) return null;
+		const file = await api.createBookNote({
+			isbn: meta?.isbn || isbnFromFileName(book.fileName) || undefined,
+			calibreUuid: meta?.calibreUuid || undefined,
+			title: meta?.title || book.title,
+			author: meta?.authors[0],
+		});
+		if (!file) return null;
+		// the metadata cache may not have the new note's frontmatter yet; index it as a book note anyway
+		if (!this.candidates.some((c) => c.file === file)) {
+			this.candidates.push({
+				file,
+				path: file.path,
+				title: meta?.title || book.title,
+				authors: meta?.authors ?? [],
+				isbn: meta?.isbn ?? "",
+				calibreUuid: meta?.calibreUuid ?? "",
+				superlinkKey: "",
+				isSuperlinkNote: false,
+				isBookNote: true,
+			});
+		}
+		return file;
+	}
+
+	/** Whether Bookdrop can create book notes for SuperLink. */
+	canCreateBookNotes(): boolean {
+		return bookdropApi(this.app) !== null;
 	}
 
 	/** Book notes the user can pick from, Bookdrop notes first. */
@@ -247,6 +284,12 @@ export class Importer {
 			const heading = this.hubHeading();
 			await this.app.vault.process(dest.file, (content) => appendToSection(content, heading, body, LEGACY_HUB_HEADINGS));
 			await this.linkHub(dest.file, book, meta, fresh.length);
+			// Bookdrop: a "to read" book with new Highlights becomes "reading" (Bookdrop's own setting decides).
+			try {
+				await bookdropApi(this.app)?.markReading(dest.file);
+			} catch (e) {
+				console.warn("SuperLink: Bookdrop could not update the reading status", e);
+			}
 			return { added: fresh.length, created: false, hub: true };
 		}
 

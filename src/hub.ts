@@ -100,29 +100,39 @@ export function findHub<F>(
 	return { match: null, suggestions: exact.length > 1 ? exact : suggestions };
 }
 
-/**
- * Inserts `block` at the end of the `## heading` section (before the next heading of level 1–2),
- * creating the section at the end of the note when missing. Text outside the section is untouched.
- */
-export function appendToSection(content: string, heading: string, block: string, aliases: string[] = []): string {
-	const lines = content.split("\n");
-	const targets = [heading, ...aliases].map((h) => h.trim().toLowerCase());
-	let start = -1;
+/** A new section goes just above Bookdrop's memo section (where the user writes), like ExCalibre's. */
+export const BEFORE_HEADINGS = ["메모", "Notes"];
+
+/** Index of the first `## name` line (outside code blocks) whose name is in `names`, or -1. */
+function findH2(lines: string[], names: string[]): number {
+	const targets = names.map((h) => h.trim().toLowerCase());
 	let inCode = false;
 	for (let i = 0; i < lines.length; i++) {
 		if (/^\s*(```|~~~)/.test(lines[i])) inCode = !inCode;
 		if (inCode) continue;
 		const m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(lines[i]);
-		if (m && m[1].length === 2 && targets.includes(m[2].trim().toLowerCase())) {
-			start = i;
-			break;
-		}
+		if (m && m[1].length === 2 && targets.includes(m[2].trim().toLowerCase())) return i;
 	}
+	return -1;
+}
+
+/**
+ * Inserts `block` at the end of the `## heading` section (before the next heading of level 1–2).
+ * When the section is missing it is created just above `## 메모` / `## Notes`, or at the end of the
+ * note if there is no such heading. Text outside the section is untouched.
+ */
+export function appendToSection(content: string, heading: string, block: string, aliases: string[] = []): string {
+	const lines = content.split("\n");
+	const start = findH2(lines, [heading, ...aliases]);
 	if (start < 0) {
-		return content.replace(/\s*$/, "") + `\n\n## ${heading}\n\n` + block.trim() + "\n";
+		const before = findH2(lines, BEFORE_HEADINGS);
+		const section = `## ${heading}\n\n${block.trim()}\n`;
+		if (before < 0) return content.replace(/\s*$/, "") + "\n\n" + section;
+		const head = lines.slice(0, before).join("\n").replace(/\s*$/, "");
+		return (head ? head + "\n\n" : "") + section + "\n" + lines.slice(before).join("\n");
 	}
+	let inCode = false;
 	let end = lines.length;
-	inCode = false;
 	for (let i = start + 1; i < lines.length; i++) {
 		if (/^\s*(```|~~~)/.test(lines[i])) inCode = !inCode;
 		if (inCode) continue;

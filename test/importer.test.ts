@@ -48,7 +48,7 @@ test("Bookdrop note as hub: highlights go into its section; rest of the note unt
 	assert.equal(r.intoBookNotes, 1);
 	assert.equal(r.created, 1); // "다른 책" has no book note -> stand-alone SuperLink note
 	const hub = files.get("Books/공동체로 산다는 것 - 본회퍼.md") as string;
-	assert.match(hub, /## 인용\n\n> 내가 적은 인용\n\n## 메모\n\n내 메모\n\n## Supernote Highlights\n\n%% superlink:[^\n]+\n> \[!quote\][^\n]*\n> 첫 Highlight\n$/);
+	assert.match(hub, /## 인용\n\n> 내가 적은 인용\n\n## Supernote Highlights\n\n%% superlink:[^\n]+\n> \[!quote\][^\n]*\n> 첫 Highlight\n\n## 메모\n\n내 메모\n$/);
 	assert.match(hub, /^superlink_book: "공동체로 산다는 것\.epub"$/m);
 	assert.match(hub, /^highlights_supernote: 1$/m);
 	assert.match(hub, /^status: "읽는 중"$/m);
@@ -60,6 +60,52 @@ test("Bookdrop note as hub: highlights go into its section; rest of the note unt
 	const third = await run(app, DEFAULT_SETTINGS, makeSnbak([e1, e2, e3]));
 	assert.equal(third.intoBookNotes, 1);
 	const hub2 = files.get("Books/공동체로 산다는 것 - 본회퍼.md") as string;
-	assert.match(hub2, /> 첫 Highlight\n\n%% superlink:[^\n]+\n[^\n]+\n> 두 번째\n$/);
+	assert.match(hub2, /> 첫 Highlight\n\n%% superlink:[^\n]+\n[^\n]+\n> 두 번째\n\n## 메모\n\n내 메모\n$/);
 	assert.match(hub2, /^highlights_supernote: 2$/m);
+});
+
+test("Bookdrop API: creates a missing book note and marks the book reading", async () => {
+	files.clear();
+	const app = makeApp() as ReturnType<typeof makeApp> & { plugins?: unknown };
+	const marked: string[] = [];
+	const asked: unknown[] = [];
+	app.plugins = {
+		plugins: {
+			bookdrop: {
+				api: {
+					version: 1,
+					isBookNote: () => true,
+					findBookNote: () => null,
+					createBookNote: async (q: { title?: string }) => {
+						asked.push(q);
+						return app.vault.create(`Books/${q.title}.md`, `---\ntitle: "${q.title}"\ntags:\n  - book\n---\n\n## 인용\n\n## 메모\n`);
+					},
+					markReading: async (f: { path: string }) => {
+						marked.push(f.path);
+						return true;
+					},
+				},
+			},
+		},
+	};
+	const backup = parseSnbak(makeSnbak([entry({ sourcePath: "/storage/emulated/0/Document/새 책.epub", content: "새 Highlight" })]));
+	const imp = new Importer(app as never, DEFAULT_SETTINGS, fmt);
+	imp.buildIndex();
+	assert.ok(imp.canCreateBookNotes());
+	const book = backup.books[0];
+	const plan = await imp.plan(book);
+	assert.equal(plan.dest.kind, "superlink");
+	const file = await imp.createBookNote(book, plan.meta);
+	assert.ok(file);
+	assert.equal((asked[0] as { title: string }).title, "새 책");
+	const r = await imp.importBooks([{ book, dest: { kind: "hub", file: file as never, how: "manual" }, meta: plan.meta }], backup);
+	assert.equal(r.intoBookNotes, 1);
+	assert.deepEqual(marked, ["Books/새 책.md"]);
+	assert.match(files.get("Books/새 책.md") as string, /## Supernote Highlights\n\n%% superlink:[^\n]+\n[^\n]+\n> 새 Highlight\n\n## 메모\n$/);
+});
+
+test("without Bookdrop the import works as before", async () => {
+	files.clear();
+	const imp = new Importer(makeApp() as never, DEFAULT_SETTINGS, fmt);
+	assert.equal(imp.canCreateBookNotes(), false);
 });
