@@ -1,4 +1,6 @@
-import { App, Platform, PluginSettingTab, Setting, moment } from "obsidian";
+import { App, Notice, Platform, PluginSettingTab, Setting, moment } from "obsidian";
+import { FolderSuggest, PathSuggest } from "./suggest";
+import { OcrEngine, appleOcrAvailable, recognize } from "./ocr";
 import type SuperLinkPlugin from "./main";
 import { DEFAULT_CUSTOM_TEMPLATE, HighlightFormat, renderHighlight } from "./format";
 import { Lang, setLanguage, t } from "./i18n";
@@ -21,6 +23,11 @@ export interface SuperLinkSettings {
 	dateFormat: string;
 	noteFolder: string;
 	registerNoteExtension: boolean;
+	handwritingMode: "image" | "text" | "both";
+	ocrEngine: OcrEngine;
+	ocrLanguages: string;
+	claudeApiKey: string;
+	claudeModel: string;
 }
 
 export const DEFAULT_SETTINGS: SuperLinkSettings = {
@@ -40,7 +47,27 @@ export const DEFAULT_SETTINGS: SuperLinkSettings = {
 	dateFormat: "YYYY-MM-DD",
 	noteFolder: "",
 	registerNoteExtension: false,
+	handwritingMode: "image",
+	ocrEngine: "apple",
+	ocrLanguages: "ko-KR,en-US",
+	claudeApiKey: "",
+	claudeModel: "claude-haiku-5-5",
 };
+
+/** Draws sample text to a PNG so the OCR engine can be tested without a backup. */
+async function samplePng(): Promise<Uint8Array> {
+	const canvas = document.createElement("canvas");
+	canvas.width = 900;
+	canvas.height = 140;
+	const ctx = canvas.getContext("2d")!;
+	ctx.fillStyle = "#fff";
+	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	ctx.fillStyle = "#000";
+	ctx.font = "56px 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif";
+	ctx.fillText("손글씨 인식 테스트 SuperLink", 30, 90);
+	const blob: Blob = await new Promise((r) => canvas.toBlob((b) => r(b!), "image/png"));
+	return new Uint8Array(await blob.arrayBuffer());
+}
 
 const SAMPLE: Highlight = {
 	id: "sample",
@@ -88,22 +115,26 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName(t().sFolder)
 			.setDesc(t().sFolderDesc)
-			.addText((tx) =>
-				tx.setPlaceholder(DEFAULT_SETTINGS.highlightsFolder).setValue(s.highlightsFolder).onChange(async (v) => {
+			.addText((tx) => {
+				const set = async (v: string) => {
 					s.highlightsFolder = v.trim().replace(/\/+$/, "") || DEFAULT_SETTINGS.highlightsFolder;
 					await save();
-				}),
-			);
+				};
+				tx.setPlaceholder(DEFAULT_SETTINGS.highlightsFolder).setValue(s.highlightsFolder).onChange(set);
+				new FolderSuggest(this.app, tx.inputEl, (v) => void set(v));
+			});
 
 		new Setting(containerEl)
 			.setName(t().sAttach)
 			.setDesc(t().sAttachDesc)
-			.addText((tx) =>
-				tx.setPlaceholder(DEFAULT_SETTINGS.attachmentsFolder).setValue(s.attachmentsFolder).onChange(async (v) => {
+			.addText((tx) => {
+				const set = async (v: string) => {
 					s.attachmentsFolder = v.trim().replace(/\/+$/, "") || DEFAULT_SETTINGS.attachmentsFolder;
 					await save();
-				}),
-			);
+				};
+				tx.setPlaceholder(DEFAULT_SETTINGS.attachmentsFolder).setValue(s.attachmentsFolder).onChange(set);
+				new FolderSuggest(this.app, tx.inputEl, (v) => void set(v));
+			});
 
 		if (Platform.isDesktopApp) {
 			new Setting(containerEl)
@@ -111,12 +142,14 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 				.setDesc(t().sBackupPathDesc)
 				.addText((tx) => {
 					tx.inputEl.style.width = "100%";
+					const set = async (v: string) => {
+						s.backupPath = v.trim();
+						await save();
+					};
 					tx.setPlaceholder("/Users/me/Dropbox/Supernote/EXPORT/Supernote_….snbak")
 						.setValue(s.backupPath)
-						.onChange(async (v) => {
-							s.backupPath = v.trim();
-							await save();
-						});
+						.onChange(set);
+					new PathSuggest(this.app, tx.inputEl, (v) => void set(v), [".snbak"]);
 				});
 		}
 
@@ -230,6 +263,90 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 		};
 		renderPreview();
 
+		// ---- handwriting
+		new Setting(containerEl).setName(t().sHandwriting).setHeading();
+		new Setting(containerEl)
+			.setName(t().sHwMode)
+			.setDesc(t().sHwModeDesc)
+			.addDropdown((d) =>
+				d
+					.addOptions({ image: t().hwImage, text: t().hwText, both: t().hwBoth })
+					.setValue(s.handwritingMode)
+					.onChange(async (v) => {
+						s.handwritingMode = v as SuperLinkSettings["handwritingMode"];
+						await save();
+						this.display();
+					}),
+			);
+
+		if (s.handwritingMode !== "image") {
+			new Setting(containerEl)
+				.setName(t().sOcrEngine)
+				.setDesc(t().sOcrEngineDesc)
+				.addDropdown((d) =>
+					d
+						.addOptions({ apple: t().ocrApple, claude: t().ocrClaude })
+						.setValue(s.ocrEngine)
+						.onChange(async (v) => {
+							s.ocrEngine = v as OcrEngine;
+							await save();
+							this.display();
+						}),
+				);
+			if (s.ocrEngine === "apple") {
+				if (!appleOcrAvailable()) containerEl.createEl("p", { text: t().ocrAppleUnavailable, cls: "mod-warning superlink-warning" });
+				new Setting(containerEl)
+					.setName(t().sOcrLangs)
+					.setDesc(t().sOcrLangsDesc)
+					.addText((tx) =>
+						tx.setValue(s.ocrLanguages).onChange(async (v) => {
+							s.ocrLanguages = v.replace(/\s+/g, "") || "ko-KR,en-US";
+							await save();
+						}),
+					);
+			} else {
+				new Setting(containerEl)
+					.setName(t().sClaudeKey)
+					.setDesc(t().sClaudeKeyDesc)
+					.addText((tx) => {
+						tx.inputEl.type = "password";
+						tx.setPlaceholder("sk-ant-…")
+							.setValue(s.claudeApiKey)
+							.onChange(async (v) => {
+								s.claudeApiKey = v.trim();
+								await save();
+							});
+					});
+				new Setting(containerEl).setName(t().sClaudeModel).addText((tx) =>
+					tx.setValue(s.claudeModel).onChange(async (v) => {
+						s.claudeModel = v.trim() || DEFAULT_SETTINGS.claudeModel;
+						await save();
+					}),
+				);
+			}
+			new Setting(containerEl)
+				.setName(t().sOcrTest)
+				.setDesc(t().sOcrTestDesc)
+				.addButton((b) =>
+					b.setButtonText(t().sOcrTestButton).onClick(async () => {
+						b.setDisabled(true);
+						try {
+							const text = await recognize(await samplePng(), {
+								engine: s.ocrEngine,
+								languages: s.ocrLanguages,
+								claudeApiKey: s.claudeApiKey,
+								claudeModel: s.claudeModel,
+							});
+							new Notice(t().ocrTestResult(text), 8000);
+						} catch (e) {
+							new Notice(`SuperLink: ${(e as Error).message}`, 10000);
+						} finally {
+							b.setDisabled(false);
+						}
+					}),
+				);
+		}
+
 		// ---- viewer
 		new Setting(containerEl).setName(t().sViewer).setHeading();
 		if (Platform.isDesktopApp) {
@@ -238,12 +355,12 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 				.setDesc(t().sNoteFolderDesc)
 				.addText((tx) => {
 					tx.inputEl.style.width = "100%";
-					tx.setPlaceholder("/Users/me/Supernote/Note")
-						.setValue(s.noteFolder)
-						.onChange(async (v) => {
-							s.noteFolder = v.trim();
-							await save();
-						});
+					const set = async (v: string) => {
+						s.noteFolder = v.trim().replace(/[\\/]+$/, "");
+						await save();
+					};
+					tx.setPlaceholder("/Users/me/Supernote/Note").setValue(s.noteFolder).onChange(set);
+					new PathSuggest(this.app, tx.inputEl, (v) => void set(v));
 				});
 		}
 		new Setting(containerEl)

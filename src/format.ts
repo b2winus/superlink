@@ -16,6 +16,7 @@ export interface FormatOptions {
 	formatDate: (ms: number) => string;
 	pageLabel: string; // e.g. "p."
 	commentLabel: string; // e.g. "메모"
+	handwritingLabel: string; // e.g. "손글씨 메모"
 }
 
 export const DEFAULT_CUSTOM_TEMPLATE = `> {{text}}
@@ -23,6 +24,8 @@ export const DEFAULT_CUSTOM_TEMPLATE = `> {{text}}
 > — p. {{page}} · {{date}} {{category}}
 >
 > {{comment}}
+>
+> {{handwriting}}
 >
 > {{image}}`;
 
@@ -67,18 +70,21 @@ function metaLine(h: Highlight, o: FormatOptions): string {
 }
 
 /**
- * @param imageLink  wiki-embed for the handwritten comment image, or "" if none
+ * @param imageLink        wiki-embed for the handwritten comment image, or "" if none
+ * @param handwritingText  OCR text of the handwritten comment, or "" if none
  */
-export function renderHighlight(h: Highlight, imageLink: string, o: FormatOptions): string {
+export function renderHighlight(h: Highlight, imageLink: string, o: FormatOptions, handwritingText = ""): string {
 	const marker = markerFor(h.id);
 	const meta = metaLine(h, o);
 	const commentText = h.comment ? `${o.commentLabel}: ${h.comment}` : "";
+	const hwText = handwritingText ? `✍️ ${o.handwritingLabel}: ${handwritingText.replace(/\s*\n\s*/g, " ")}` : "";
 
 	switch (o.format) {
 		case "callout": {
 			const fold = o.calloutFolded ? "-" : "";
 			const lines = [`> [!${o.calloutType || "quote"}]${fold} ${meta}`.trimEnd(), quoteLines(h.text)];
 			if (commentText) lines.push(">", quoteLines(commentText));
+			if (hwText) lines.push(">", quoteLines(hwText));
 			if (imageLink) lines.push(">", `> ${imageLink}`);
 			return `${marker}\n${lines.join("\n")}`;
 		}
@@ -86,6 +92,7 @@ export function renderHighlight(h: Highlight, imageLink: string, o: FormatOption
 			const lines = [quoteLines(h.text)];
 			if (meta) lines.push(">", `> — ${meta}`);
 			if (commentText) lines.push("", commentText);
+			if (hwText) lines.push("", hwText);
 			if (imageLink) lines.push("", imageLink);
 			return `${marker}\n${lines.join("\n")}`;
 		}
@@ -93,6 +100,7 @@ export function renderHighlight(h: Highlight, imageLink: string, o: FormatOption
 			const lines = [h.text];
 			if (meta) lines.push("", `*${meta}*`);
 			if (commentText) lines.push("", commentText);
+			if (hwText) lines.push("", hwText);
 			if (imageLink) lines.push("", imageLink);
 			return `${marker}\n${lines.join("\n")}`;
 		}
@@ -106,6 +114,7 @@ export function renderHighlight(h: Highlight, imageLink: string, o: FormatOption
 				date: o.formatDate(h.created),
 				category: categoryTags(h.categories),
 				comment: commentText,
+				handwriting: hwText,
 				image: imageLink,
 				id: h.id,
 			};

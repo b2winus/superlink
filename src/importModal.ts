@@ -166,6 +166,7 @@ export class ImportModal extends Modal {
 			});
 			notice.hide();
 			new Notice(t().done(res.created, res.updated, res.added), 8000);
+			if (res.ocrFailures) new Notice(t().ocrFailed(res.ocrFailures, res.ocrError ?? ""), 15000);
 			this.close();
 		} catch (e) {
 			notice.hide();

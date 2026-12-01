@@ -80,6 +80,7 @@ export default class SuperLinkPlugin extends Plugin {
 			formatDate: (ms) => moment(ms).format(s.dateFormat || "YYYY-MM-DD"),
 			pageLabel: t().pageLabel,
 			commentLabel: t().commentLabel,
+			handwritingLabel: t().handwritingLabel,
 		};
 	}
 

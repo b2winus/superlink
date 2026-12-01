@@ -2,12 +2,16 @@ import { App, TFile, normalizePath, moment } from "obsidian";
 import type { Backup, Book, Highlight } from "./snbak";
 import { alreadyImported, existingIds, FormatOptions, renderBookHeader, renderHighlight } from "./format";
 import { renderHandwrite } from "./render";
+import { recognize } from "./ocr";
 import type { SuperLinkSettings } from "./settings";
 
 export interface ImportResult {
 	created: number;
 	updated: number;
 	added: number;
+	/** Handwritten comments that could not be read by OCR (kept as images instead). */
+	ocrFailures: number;
+	ocrError?: string;
 }
 
 const ILLEGAL = /[\\/:*?"<>|#^[\]]/g;
@@ -57,25 +61,60 @@ export class Importer {
 		}
 	}
 
-	private async imageFor(h: Highlight, backup: Backup): Promise<string> {
-		if (!h.handwriteName) return "";
-		const name = `superlink-${h.handwriteName.replace(/\.mark$/i, "")}.png`;
+	private ocrFailures = 0;
+	private ocrError: string | undefined;
+	/** Set after the first engine error (no API key, not macOS…) so we don't retry for every comment. */
+	private ocrBroken = false;
+
+	private async saveImage(name: string, png: Uint8Array): Promise<string> {
 		const path = normalizePath(`${this.settings.attachmentsFolder}/${name}`);
 		if (!this.app.vault.getAbstractFileByPath(path)) {
-			const bytes = backup.getHandwrite(h.handwriteName);
-			if (!bytes) return "";
-			let png: Uint8Array | null = null;
-			try {
-				png = await renderHandwrite(bytes);
-			} catch (e) {
-				console.warn("SuperLink: could not render handwriting", h.handwriteName, e);
-				return "";
-			}
-			if (!png) return "";
 			await this.ensureFolder(this.settings.attachmentsFolder);
 			await this.app.vault.createBinary(path, png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer);
 		}
 		return `![[${name}]]`;
+	}
+
+	/** Returns the image embed and/or OCR text for a handwritten comment, per settings. */
+	private async handwritingFor(h: Highlight, backup: Backup): Promise<{ image: string; text: string }> {
+		if (!h.handwriteName) return { image: "", text: "" };
+		const mode = this.settings.handwritingMode;
+		const name = `superlink-${h.handwriteName.replace(/\.mark$/i, "")}.png`;
+		const existing = normalizePath(`${this.settings.attachmentsFolder}/${name}`);
+		const wantImage = mode === "image" || mode === "both";
+		const wantText = mode === "text" || mode === "both";
+		if (!wantText && this.app.vault.getAbstractFileByPath(existing)) return { image: `![[${name}]]`, text: "" };
+
+		const bytes = backup.getHandwrite(h.handwriteName);
+		if (!bytes) return { image: "", text: "" };
+		let png: Uint8Array | null = null;
+		try {
+			png = await renderHandwrite(bytes);
+		} catch (e) {
+			console.warn("SuperLink: could not render handwriting", h.handwriteName, e);
+			return { image: "", text: "" };
+		}
+		if (!png) return { image: "", text: "" }; // blank comment
+
+		let text = "";
+		if (wantText && !this.ocrBroken) {
+			try {
+				text = await recognize(png, {
+					engine: this.settings.ocrEngine,
+					languages: this.settings.ocrLanguages,
+					claudeApiKey: this.settings.claudeApiKey,
+					claudeModel: this.settings.claudeModel,
+				});
+			} catch (e) {
+				this.ocrError = (e as Error).message;
+				this.ocrBroken = true;
+				console.warn("SuperLink: OCR failed; keeping images for the rest of this import", e);
+			}
+		}
+		if (wantText && !text) this.ocrFailures++;
+		// keep the image when asked to, or as a fallback when OCR produced nothing
+		const image = wantImage || !text ? await this.saveImage(name, png) : "";
+		return { image, text };
 	}
 
 	private uniquePath(title: string): string {
@@ -96,7 +135,10 @@ export class Importer {
 		if (!fresh.length) return { added: 0, created: false };
 
 		const blocks: string[] = [];
-		for (const h of fresh) blocks.push(renderHighlight(h, await this.imageFor(h, backup), this.fmt));
+		for (const h of fresh) {
+			const hw = await this.handwritingFor(h, backup);
+			blocks.push(renderHighlight(h, hw.image, this.fmt, hw.text));
+		}
 		const body = blocks.join("\n\n");
 		const today = moment().format("YYYY-MM-DD");
 
@@ -118,7 +160,10 @@ export class Importer {
 	}
 
 	async importBooks(books: Book[], backup: Backup, onProgress?: (i: number, n: number) => void): Promise<ImportResult> {
-		const result: ImportResult = { created: 0, updated: 0, added: 0 };
+		const result: ImportResult = { created: 0, updated: 0, added: 0, ocrFailures: 0 };
+		this.ocrFailures = 0;
+		this.ocrError = undefined;
+		this.ocrBroken = false;
 		for (let i = 0; i < books.length; i++) {
 			onProgress?.(i + 1, books.length);
 			const r = await this.importBook(books[i], backup);
@@ -126,6 +171,8 @@ export class Importer {
 			if (r.created) result.created++;
 			else if (r.added) result.updated++;
 		}
+		result.ocrFailures = this.ocrFailures;
+		result.ocrError = this.ocrError;
 		return result;
 	}
 }

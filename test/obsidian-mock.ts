@@ -33,3 +33,7 @@ export const Platform = { isDesktopApp: true };
 export class PluginSettingTab {}
 export class Setting {}
 export type App = any;
+export const arrayBufferToBase64 = (b: ArrayBuffer) => Buffer.from(b).toString("base64");
+export const requestUrl = async () => { throw new Error("network disabled in tests"); };
+export class AbstractInputSuggest {}
+export class TFolderMock {}
