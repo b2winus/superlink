@@ -32,45 +32,26 @@ SuperLink 已收录在 Obsidian 官方 **第三方插件** 市场中。
 
 ---
 
-## 开始：设置 Supernote 文件夹
+## 开始：连接 Supernote
 
-SuperLink 以一个 **Supernote 文件夹** 为基础工作——也就是设备上的 `Note`、`Document`、`EXPORT` 文件夹同步到的地方。笔记列表从这个文件夹生成，Highlight 备份（`.snbak`）也在这里查找。
+在 设置 → SuperLink → **Supernote 文件夹** 中只需做三个选择。在电脑上设置一次即可；插件设置同步后，iPad 也会使用相同设置。
 
-在 设置 → SuperLink → **Supernote 文件夹** 中选择位置。
+**1. Supernote 同步方式** — Dropbox · Google Drive · OneDrive · Supernote Cloud（Partner 应用）· USB / 手动复制
+选择后会说明需要在设备上开启什么。无论哪种方式，都请同步 **Note、Document 和 EXPORT** 文件夹（备份保存在 EXPORT 中）。
 
-| 位置 | 可用设备 | 适用情况 |
+**2. 这台电脑上的 Supernote 文件夹**（桌面端）
+点击 **自动查找**，SuperLink 会在所选服务的常用位置（`~/Dropbox`、`~/Library/CloudStorage/GoogleDrive-…`、`OneDrive…`、Supernote Partner 应用的同步文件夹等）查找包含 Note / EXPORT / Document 的文件夹并自动填写。找到多个时可从列表中选择，也可以手动输入或选择路径。
+
+**3. iPad 和手机获取文件的方式** — iPad 和手机无法读取仓库外的文件夹，请选择一种：
+
+| 选择 | 工作方式 | 适用情况 |
 |---|---|---|
-| **仓库内** | 所有设备 | 把 Supernote 文件放在仓库内的文件夹（例如 `Supernote/`） |
-| **仓库外** | 桌面端 | Dropbox、Supernote Partner 等同步到电脑上的其他位置 |
+| **由这台电脑复制到仓库** | 电脑每 5 分钟（以及启动时）把新的 `.note`、`.snbak` 文件复制到仓库文件夹（例如 `Supernote`），再由 Obsidian Sync 或 iCloud 同步到 iPad。单向复制，从不删除。 | 有经常开着的 Mac 或 PC。使用 Obsidian Sync 时请开启 设置 → 同步 → **"同步所有其他类型的文件"**。 |
+| **由 iPad 快捷指令复制** | 快捷指令自动化在每次打开 Obsidian 时，从"文件"应用把最新的备份复制到仓库。设置界面会显示步骤，并填好你的仓库和文件夹名称。 | 不用电脑。Dropbox、Google Drive、OneDrive（在"文件"应用中可见）。 |
+| **导入时选择备份文件** | 每次在"文件"应用中选择 `.snbak`。开启 **把选择的备份保留在仓库中** 后，备份也会保存到 `Supernote/EXPORT`，下次自动找到。 | 偶尔导入。 |
+| **已经在仓库中** | Supernote 文件直接同步到仓库中的文件夹。 | 仓库本身就在同步服务中。 |
 
-根据你使用的设备，按以下其中一种方式设置。
-
-### A. 只在 Mac（或 Windows）上使用
-1. 位置：**仓库外**
-2. 仓库外的文件夹：Supernote 同步到的文件夹。输入路径时会自动列出文件夹。
-   - Dropbox 同步：例如 `~/Dropbox/Supernote`（在设备设置中开启 Dropbox 同步）
-   - Supernote Partner 应用：在 Partner 中设置的同步文件夹
-   - 通过 USB 或 Browse & Access 直接复制的文件夹也可以。
-
-### B. Mac 和 iPad 一起使用（推荐）
-仓库需要通过 Obsidian Sync 或 iCloud 在两台设备间同步。
-
-**在 Mac 上**
-1. 位置：**仓库外**，仓库外的文件夹按 A 设置
-2. 仓库中的文件夹：例如 `Supernote`
-3. 开启 **复制到仓库文件夹（供 iPad 和手机使用）**
-   - Mac 上的 SuperLink 每 5 分钟把新增或修改的 `.note`、`.snbak` 文件复制到仓库文件夹。单向复制，从不删除任何内容。
-   - 也可以用"立即复制"按钮或命令 **"把 Supernote 文件夹复制到仓库"** 马上复制。
-4. 使用 Obsidian Sync 时，请开启 设置 → 同步 → **"同步所有其他类型的文件"**，`.note`、`.snbak` 文件才会同步到 iPad。（iCloud 仓库无需额外设置。）
-
-**在 iPad 上**
-- 如果插件设置与 Mac 同步（iCloud 仓库，或在 Obsidian Sync 中开启了插件设置同步），无需任何操作。iPad 无法读取仓库外的文件夹，会自动使用 **仓库中的文件夹**（`Supernote`）。
-- 如果设置不同步，请在 iPad 上把位置设为 **仓库内**，文件夹设为 `Supernote`。
-
-### C. 只在 iPad（或手机）上使用
-1. 位置：**仓库内**，文件夹：例如 `Supernote`
-2. 把 Supernote 文件放进这个文件夹——例如用"文件"应用把 Supernote Cloud 或 Dropbox 中的文件复制到仓库的 `Supernote` 文件夹。
-3. Highlight 备份可以放在这个文件夹，也可以在导入时从"文件"应用中直接选择。
+**仓库中的文件夹**（默认 `Supernote`）用来存放供 iPad 和手机使用的副本和备份，所有设备都会使用。
 
 ---
 
@@ -176,6 +157,8 @@ SuperLink 以一个 **Supernote 文件夹** 为基础工作——也就是设备
 | 仓库内的 Supernote 文件夹 | ✓ | ✓ |
 | 仓库外的 Supernote 文件夹 | ✓ | —（改用仓库中的文件夹） |
 | 复制到仓库（镜像） | ✓ | — |
+| 自动查找同步文件夹 | ✓ | — |
+| iPad 快捷指令 / 把选择的备份保留在仓库中 | — | ✓ |
 | 导入备份（找到的备份 / 选择文件） | ✓ | ✓ |
 | 手写识别：Apple | 仅 Mac | — |
 | 手写识别：Claude API | ✓ | ✓ |
@@ -185,7 +168,7 @@ SuperLink 以一个 **Supernote 文件夹** 为基础工作——也就是设备
 
 ## SuperLink 访问的内容
 SuperLink 只在你开启的功能中、并且只在桌面端访问仓库以外的内容：
-- **仓库外的文件**（Node.js `fs`）：从设为"仓库外"的 Supernote 文件夹读取 `.note`、`.snbak` 和 EPUB 文件，开启镜像时复制到仓库。从不删除或修改那里的文件。
+- **仓库外的文件**（Node.js `fs`）：从"这台电脑上的 Supernote 文件夹"读取 `.note`、`.snbak` 和 EPUB 文件（点击"自动查找"时会在同步服务的常用位置查找该文件夹），选择"由这台电脑复制到仓库"时复制到仓库。从不删除或修改那里的文件。
 - **执行系统命令**（`child_process`）：仅用于手写批注的 **Apple 文字识别**，运行 macOS 自带的 `/usr/bin/osascript` 和一个调用 Vision 框架的小脚本。只保存图片或选择 Claude API 时不会使用。
 - **网络**：只有在手写识别中选择 Claude API 并填写自己的 API 密钥时，才会连接 `api.anthropic.com`。
 - **剪贴板**：只在查看器中点击复制按钮时使用。

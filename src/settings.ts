@@ -1,9 +1,11 @@
-import { App, Notice, Platform, PluginSettingTab, Setting, requireApiVersion } from "obsidian";
+import { App, Menu, Notice, Platform, PluginSettingTab, Setting, requireApiVersion } from "obsidian";
 import { formatTime } from "./util";
 import type { SettingDefinitionItem } from "obsidian";
 import { FolderSuggest, PathSuggest } from "./suggest";
 import { OcrEngine, appleOcrAvailable, recognize } from "./ocr";
 import { vaultFolderExists } from "./supernoteFolder";
+import { findSyncFolders, MOBILE_METHODS, SYNC_SERVICES, type MobileMethod, type SyncService } from "./syncSetup";
+import { node } from "./node";
 import type SuperLinkPlugin from "./main";
 import { DEFAULT_CUSTOM_TEMPLATE, HighlightFormat, renderHighlight } from "./format";
 import { Lang, setLanguage, t } from "./i18n";
@@ -32,7 +34,13 @@ export interface SuperLinkSettings {
 	showDate: boolean;
 	showCategory: boolean;
 	dateFormat: string;
-	/** Where synced Supernote data lives: a vault folder (all devices) or an external folder (desktop) */
+	/** How the Supernote syncs its files ("" = not chosen yet) */
+	syncService: SyncService | "";
+	/** How iPad and phones get the files */
+	mobileMethod: MobileMethod;
+	/** iPad/phone: keep a copy of a backup picked from the Files app in the vault folder */
+	copyPickedBackups: boolean;
+	/** Where synced Supernote data lives: a vault folder (all devices) or an external folder (desktop). Derived from the choices above. */
 	supernoteLocation: "vault" | "external";
 	supernoteVaultFolder: string;
 	/** external absolute path (desktop only) */
@@ -73,6 +81,9 @@ export const DEFAULT_SETTINGS: SuperLinkSettings = {
 	showDate: true,
 	showCategory: true,
 	dateFormat: "YYYY-MM-DD",
+	syncService: "",
+	mobileMethod: "pick",
+	copyPickedBackups: true,
 	supernoteLocation: "vault",
 	supernoteVaultFolder: "Supernote",
 	noteFolder: "",
@@ -120,6 +131,31 @@ const SAMPLE: Highlight = {
 	categories: ["Sermon"],
 	sourcePath: "",
 };
+
+/** Keeps the folder settings in line with the sync choices. */
+export function applySyncChoice(s: SuperLinkSettings): void {
+	s.supernoteLocation = s.mobileMethod !== "vault" && s.noteFolder ? "external" : "vault";
+	s.mirrorToVault = s.mobileMethod === "mac" && s.supernoteLocation === "external";
+}
+
+/** Settings saved before 0.9: work out the sync choices from the old folder settings. */
+export function migrateSyncChoice(s: SuperLinkSettings, saved: Partial<SuperLinkSettings>): void {
+	if (saved.mobileMethod === undefined) {
+		s.mobileMethod = saved.mirrorToVault ? "mac" : saved.supernoteLocation === "vault" ? "vault" : "pick";
+	}
+	if (saved.syncService === undefined) {
+		const p = s.noteFolder;
+		s.syncService = /dropbox/i.test(p)
+			? "dropbox"
+			: /googledrive|google drive|my drive/i.test(p)
+				? "gdrive"
+				: /onedrive/i.test(p)
+					? "onedrive"
+					: /ratta|supernote_partner/i.test(p)
+						? "cloud"
+						: "";
+	}
+}
 
 /** One settings row: its label, when it shows, and how its control is drawn. */
 interface Row {
@@ -242,6 +278,48 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 		);
 	}
 
+	/** The "folder on this computer" field; choosing a folder also switches the derived settings. */
+	private pathInput(st: Setting): HTMLInputElement {
+		const s = this.s;
+		const set = (v: string) => {
+			s.noteFolder = v.trim().replace(/[\\/]+$/, "");
+			applySyncChoice(s);
+			this.plugin.refreshNoteLists();
+		};
+		const input = this.text(st, () => s.noteFolder, set, { placeholder: "/Users/me/Dropbox/Supernote", wide: true });
+		new PathSuggest(this.app, input, (v) => {
+			set(v);
+			void this.save();
+		});
+		return input;
+	}
+
+	/** Searches the chosen service's usual places for a synced Supernote folder. */
+	private findFolder(evt: MouseEvent, input: HTMLInputElement): void {
+		const n = node();
+		const s = this.s;
+		if (!n || !s.syncService) return;
+		const os = Platform.isMacOS ? "mac" : Platform.isWin ? "win" : "linux";
+		const found = findSyncFolders(n, s.syncService, os);
+		const use = (p: string) => {
+			input.value = p;
+			s.noteFolder = p;
+			applySyncChoice(s);
+			void this.save().then(() => {
+				this.plugin.refreshNoteLists();
+				if (s.mirrorToVault) void this.plugin.runMirror(true);
+				new Notice(t().folderSet(p));
+			});
+		};
+		if (!found.length) new Notice(t().folderNotFound(t().serviceName[s.syncService]), 10000);
+		else if (found.length === 1) use(found[0]);
+		else {
+			const menu = new Menu();
+			for (const p of found) menu.addItem((i) => i.setTitle(p).setIcon("folder").onClick(() => use(p)));
+			menu.showAtMouseEvent(evt);
+		}
+	}
+
 	// ---------- layout (shared by both rendering paths)
 
 	private layout(): Group[] {
@@ -290,23 +368,51 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 				heading: t().sSupernoteFolder,
 				rows: [
 					{
-						name: t().sLocation,
-						desc: `${t().sSupernoteFolderIntro} ${t().sLocationDesc}`,
+						name: t().sSyncService,
+						desc: `${t().sSupernoteFolderIntro} ${s.syncService ? t().serviceHowTo[s.syncService] : t().sSyncServiceDesc}`,
 						render: (st) =>
 							this.dropdown(
 								st,
-								{ vault: t().locVault, external: t().locExternal },
-								() => s.supernoteLocation,
-								(v) => (s.supernoteLocation = v as SuperLinkSettings["supernoteLocation"]),
+								{ "": t().chooseService, ...Object.fromEntries(SYNC_SERVICES.map((v) => [v, t().serviceName[v]])) },
+								() => s.syncService,
+								(v) => (s.syncService = v as SyncService | ""),
+								() => this.redraw(),
+							),
+					},
+					{
+						name: t().sNoteFolder,
+						desc: t().sNoteFolderDesc,
+						visible: () => Platform.isDesktopApp && s.mobileMethod !== "vault",
+						render: (st) => {
+							const input = this.pathInput(st);
+							if (s.syncService && s.syncService !== "usb")
+								st.addButton((b) =>
+									b.setButtonText(t().findFolder).onClick((evt) => this.findFolder(evt, input)),
+								);
+						},
+					},
+					{
+						name: t().sMobileMethod,
+						desc: t().mobileMethodDesc[s.mobileMethod] + (s.mobileMethod === "shortcut" && s.syncService && !["dropbox", "gdrive", "onedrive"].includes(s.syncService) ? ` ${t().shortcutNeedsFiles}` : ""),
+						render: (st) =>
+							this.dropdown(
+								st,
+								Object.fromEntries(MOBILE_METHODS.map((v) => [v, t().mobileMethodName[v]])),
+								() => s.mobileMethod,
+								(v) => {
+									s.mobileMethod = v as MobileMethod;
+									applySyncChoice(s);
+								},
 								() => {
 									refreshLists();
+									if (s.mirrorToVault) void this.plugin.runMirror(true);
 									this.redraw();
 								},
 							),
 					},
 					{
 						name: t().sVaultFolder,
-						desc: (s.supernoteLocation === "vault" ? t().sVaultFolderDesc : t().sVaultFolderFallbackDesc) + folderMissing,
+						desc: (s.mobileMethod === "vault" ? t().sVaultFolderDesc : t().sVaultFolderFallbackDesc) + folderMissing,
 						render: (st) => {
 							this.folder(
 								st,
@@ -320,40 +426,32 @@ export class SuperLinkSettingTab extends PluginSettingTab {
 						},
 					},
 					{
-						name: t().sNoteFolder,
-						desc: Platform.isDesktopApp ? t().sNoteFolderDesc : t().externalOnMobile,
-						visible: () => s.supernoteLocation === "external",
+						name: t().sMirror,
+						desc: t().sMirrorDesc,
+						visible: () => s.mobileMethod === "mac" && Platform.isDesktopApp,
 						render: (st) => {
-							if (!Platform.isDesktopApp) {
-								st.descEl.addClass("superlink-warning");
-								return;
-							}
-							this.path(
-								st,
-								() => s.noteFolder,
-								(v) => {
-									s.noteFolder = v.trim().replace(/[\\/]+$/, "");
-									refreshLists();
-								},
-								"/Users/me/Dropbox/Supernote",
-							);
+							if (!s.noteFolder) st.descEl.createDiv({ text: t().mirrorNeedsFolder, cls: "superlink-warning" });
+							st.addButton((b) => b.setButtonText(t().mirrorNow).onClick(() => void this.plugin.runMirror(true)));
 						},
 					},
 					{
-						name: t().sMirror,
-						desc: t().sMirrorDesc,
-						visible: () => s.supernoteLocation === "external" && Platform.isDesktopApp,
+						name: t().sShortcutSteps,
+						visible: () => s.mobileMethod === "shortcut",
 						render: (st) => {
-							this.toggle(
-								st,
-								() => s.mirrorToVault,
-								(v) => (s.mirrorToVault = v),
-								() => {
-									if (s.mirrorToVault) void this.plugin.runMirror(true);
-								},
-							);
-							st.addButton((b) => b.setButtonText(t().mirrorNow).onClick(() => void this.plugin.runMirror(true)));
+							const ol = st.descEl.createEl("ol", { cls: "superlink-steps" });
+							for (const step of t().shortcutSteps(
+								t().serviceName[s.syncService || "dropbox"],
+								this.app.vault.getName(),
+								s.supernoteVaultFolder || "Supernote",
+							))
+								ol.createEl("li", { text: step });
 						},
+					},
+					{
+						name: t().sCopyPicked,
+						desc: t().sCopyPickedDesc,
+						visible: () => s.mobileMethod === "pick" || s.mobileMethod === "shortcut",
+						render: (st) => this.toggle(st, () => s.copyPickedBackups, (v) => (s.copyPickedBackups = v)),
 					},
 				],
 			},

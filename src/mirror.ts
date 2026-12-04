@@ -21,7 +21,7 @@ export function mirrorAvailable(s: SuperLinkSettings): boolean {
 	return Platform.isDesktopApp && s.supernoteLocation === "external" && !!s.noteFolder && !!s.supernoteVaultFolder;
 }
 
-async function ensureFolder(app: App, path: string): Promise<void> {
+export async function ensureFolder(app: App, path: string): Promise<void> {
 	const parts = normalizePath(path).split("/");
 	let cur = "";
 	for (const p of parts) {

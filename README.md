@@ -32,45 +32,26 @@ Install the same way on iPad and phones. Requires Obsidian 1.7.2 or later.
 
 ---
 
-## Getting started: choose the Supernote folder
+## Getting started: connect your Supernote
 
-SuperLink works from one **Supernote folder** — the place where your device's `Note`, `Document` and `EXPORT` folders are synced. The note list is built from this folder, and highlight backups (`.snbak`) are found here.
+Settings → SuperLink → **Supernote folder** has three choices. Make them once on your computer; with plugin settings synced, the iPad picks them up too.
 
-Choose its location in Settings → SuperLink → **Supernote folder**.
+**1. How your Supernote syncs** — Dropbox · Google Drive · OneDrive · Supernote Cloud (Partner app) · USB / copy by hand
+SuperLink shows what to turn on on the device. In every case, sync the **Note, Document and EXPORT** folders (backups are saved in EXPORT).
 
-| Location | Devices | When |
+**2. Supernote folder on this computer** (desktop)
+Press **Find automatically**: SuperLink looks in the usual places of the service you chose (e.g. `~/Dropbox`, `~/Library/CloudStorage/GoogleDrive-…`, `OneDrive…`, the Supernote Partner app's sync folder) for a folder holding Note / EXPORT / Document, and fills it in. If it finds several, pick one; you can also type or browse to the path.
+
+**3. How iPad & phones get the files** — iPad and phones can't read folders outside the vault, so choose one:
+
+| Choice | How it works | Good for |
 |---|---|---|
-| **Inside the vault** | All devices | You keep the Supernote files in a vault folder (e.g. `Supernote/`) |
-| **Outside the vault** | Desktop | Dropbox, Supernote Partner, etc. sync somewhere else on your computer |
+| **This computer copies them into the vault** | Every 5 minutes (and at startup) the computer copies new `.note` and `.snbak` files into the vault folder (e.g. `Supernote`); Obsidian Sync or iCloud carries them to the iPad. One-way, never deletes. | A Mac or PC that's often on. With Obsidian Sync, turn on Settings → Sync → **"Sync all other types"**. |
+| **An iPad Shortcut copies them** | A Shortcuts automation copies the newest backup from the Files app into the vault each time you open Obsidian. The steps appear in the settings, with your vault and folder names filled in. | No computer. Dropbox, Google Drive or OneDrive (they show up in the Files app). |
+| **Pick a backup when importing** | Choose a `.snbak` in the Files app each time. With **Keep picked backups in the vault** on, the backup is also saved to `Supernote/EXPORT`, so next time it's found automatically. | Importing now and then. |
+| **They're already inside the vault** | Your Supernote files sync straight into a vault folder. | A vault that lives inside your sync service. |
 
-Follow one of these setups depending on your devices.
-
-### A. Mac (or Windows) only
-1. Location: **Outside the vault**
-2. Folder outside the vault: the folder your Supernote syncs to. Folder suggestions appear as you type a path.
-   - Dropbox sync: e.g. `~/Dropbox/Supernote` (with Dropbox sync turned on in the device settings)
-   - Supernote Partner app: the sync folder you chose in Partner
-   - A folder you copied over USB or Browse & Access also works.
-
-### B. Mac and iPad together (recommended)
-Your vault needs to sync between both devices with Obsidian Sync or iCloud.
-
-**On the Mac**
-1. Location: **Outside the vault**, folder outside the vault set as in A
-2. Folder in the vault: e.g. `Supernote`
-3. Turn on **Copy into the vault folder (for iPad & phones)**
-   - Every 5 minutes, SuperLink on the Mac copies new or changed `.note` and `.snbak` files into the vault folder. One-way; it never deletes anything.
-   - Use the "Copy now" button or the command **"Copy Supernote folder into the vault"** to copy right away.
-4. With Obsidian Sync, turn on Settings → Sync → **"Sync all other types"** so `.note` and `.snbak` files reach the iPad. (Nothing to do for an iCloud vault.)
-
-**On the iPad**
-- If plugin settings sync with the Mac (iCloud vault, or Obsidian Sync with plugin settings sync on), there is nothing to do. The iPad can't read folders outside the vault, so it automatically uses the **folder in the vault** (`Supernote`).
-- If settings don't sync, set the location to **Inside the vault** and the folder to `Supernote` on the iPad.
-
-### C. iPad (or phone) only
-1. Location: **Inside the vault**, folder: e.g. `Supernote`
-2. Put your Supernote files in that folder — for example, copy them from Supernote Cloud or Dropbox into the vault's `Supernote` folder with the Files app.
-3. Put highlight backups in this folder too, or pick them in the Files app when importing.
+The **folder in the vault** (default `Supernote`) is where copies and backups for iPad and phones go; every device uses it.
 
 ---
 
@@ -176,6 +157,8 @@ You can also right-click a `.note` file in the vault → "Open in SuperLink view
 | Supernote folder inside the vault | ✓ | ✓ |
 | Supernote folder outside the vault | ✓ | — (uses the vault folder instead) |
 | Copy into the vault (mirroring) | ✓ | — |
+| Find the sync folder automatically | ✓ | — |
+| iPad Shortcut / keep picked backups in the vault | — | ✓ |
 | Import backups (found / pick a file) | ✓ | ✓ |
 | Handwriting recognition: Apple | Mac only | — |
 | Handwriting recognition: Claude API | ✓ | ✓ |
@@ -185,7 +168,7 @@ You can also right-click a `.note` file in the vault → "Open in SuperLink view
 
 ## What SuperLink accesses
 SuperLink only reaches outside the vault for features you turn on, and only on desktop:
-- **Files outside the vault** (Node.js `fs`): reads `.note`, `.snbak` and EPUB files from the Supernote folder you set as "Outside the vault", and copies them into the vault when mirroring is on. It never deletes or changes files there.
+- **Files outside the vault** (Node.js `fs`): reads `.note`, `.snbak` and EPUB files from the "Supernote folder on this computer" (and can search your sync services' usual folders for it when you press "Find automatically"), and copies them into the vault when "This computer copies them into the vault" is chosen. It never deletes or changes files there.
 - **Running a system command** (`child_process`): only for **Apple text recognition** of handwritten comments, which runs macOS's built-in `/usr/bin/osascript` with a small script that calls the Vision framework. Not used if you choose image-only or the Claude API.
 - **Network**: only the Claude API (`api.anthropic.com`), and only when you choose it for handwriting recognition and enter your own API key.
 - **Clipboard**: only when you press the copy button in the viewer.

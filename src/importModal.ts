@@ -1,4 +1,5 @@
-import { App, Modal, Notice, Platform, Setting, ButtonComponent, FuzzySuggestModal, TFile } from "obsidian";
+import { App, Modal, Notice, Platform, Setting, ButtonComponent, FuzzySuggestModal, TFile, normalizePath } from "obsidian";
+import { ensureFolder } from "./mirror";
 import { formatTime } from "./util";
 import type SuperLinkPlugin from "./main";
 import { Backup, Book, parseSnbak } from "./snbak";
@@ -94,12 +95,33 @@ export class ImportModal extends Modal {
 					this.plugin.settings.backupPath = path;
 					await this.plugin.saveSettings();
 				}
-				await this.load(new Uint8Array(await file.arrayBuffer()));
+				const bytes = new Uint8Array(await file.arrayBuffer());
+				if (!Platform.isDesktopApp && this.plugin.settings.copyPickedBackups) await this.keepInVault(file.name, bytes);
+				await this.load(bytes);
 			})();
 		});
 		new Setting(contentEl)
 			.setDesc(t().pickAnyFile)
 			.addButton((b) => b.setButtonText(t().chooseFile).onClick(() => input.click()));
+	}
+
+	/** iPad/phone: save a backup picked in the Files app into <Supernote folder>/EXPORT, so it's found next time. */
+	private async keepInVault(name: string, bytes: Uint8Array): Promise<void> {
+		if (!/\.snbak$/i.test(name)) return;
+		const folder = normalizePath(`${this.plugin.settings.supernoteVaultFolder || "Supernote"}/EXPORT`);
+		const path = normalizePath(`${folder}/${name}`);
+		const vault = this.app.vault;
+		const existing = vault.getAbstractFileByPath(path);
+		if (existing instanceof TFile && existing.stat.size === bytes.byteLength) return; // already there
+		try {
+			await ensureFolder(this.app, folder);
+			const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+			if (existing instanceof TFile) await vault.modifyBinary(existing, data);
+			else await vault.createBinary(path, data);
+			new Notice(t().copiedToVault(path));
+		} catch (e) {
+			console.warn("SuperLink: could not keep the backup in the vault", e);
+		}
 	}
 
 	private async load(bytes: Uint8Array): Promise<void> {

@@ -45,3 +45,4 @@ export const requestUrl = async () => { throw new Error("network disabled in tes
 export class AbstractInputSuggest {}
 export class TFolderMock {}
 export const requireApiVersion = () => true;
+export class Menu { addItem(): this { return this; } addSeparator(): this { return this; } showAtMouseEvent(): void {} }

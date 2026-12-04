@@ -1,6 +1,6 @@
 import { App, MarkdownView, Menu, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { formatTime } from "./util";
-import { DEFAULT_SETTINGS, SuperLinkSettings, SuperLinkSettingTab } from "./settings";
+import { applySyncChoice, migrateSyncChoice, DEFAULT_SETTINGS, SuperLinkSettings, SuperLinkSettingTab } from "./settings";
 import { setLanguage, t } from "./i18n";
 import type { FormatOptions } from "./format";
 import { ImportModal } from "./importModal";
@@ -292,6 +292,8 @@ export default class SuperLinkPlugin extends Plugin {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
 		// before 0.5.0 there was only an external folder; keep using it
 		if (data.supernoteLocation === undefined && data.noteFolder) this.settings.supernoteLocation = "external";
+		migrateSyncChoice(this.settings, data);
+		applySyncChoice(this.settings);
 	}
 
 	async saveSettings(): Promise<void> {

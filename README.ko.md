@@ -31,45 +31,26 @@ iPad·휴대폰에서도 똑같이 설치합니다. Obsidian 1.7.2 이상이 필
 
 ---
 
-## 시작하기: Supernote 폴더 정하기
+## 시작하기: Supernote 연결하기
 
-SuperLink는 **Supernote 폴더** 하나를 기준으로 움직입니다. Supernote 기기의 `Note`, `Document`, `EXPORT` 폴더가 동기화되는 곳입니다. 노트 목록은 이 폴더에서 만들고, Highlight 백업(`.snbak`)도 이 폴더에서 찾습니다.
+설정 → SuperLink → **Supernote 폴더**에서 세 가지만 고르면 됩니다. 컴퓨터에서 한 번 정하면, 플러그인 설정이 동기화되는 iPad에도 그대로 적용됩니다.
 
-설정 → SuperLink → **Supernote 폴더**에서 위치를 고릅니다.
+**1. Supernote 동기화 방식** — Dropbox · Google Drive · OneDrive · Supernote Cloud(Partner 앱) · USB/직접 복사
+고르면 기기에서 무엇을 켜야 하는지 안내가 나옵니다. 어느 경우든 **Note, Document, EXPORT** 폴더를 동기화하세요 (백업은 EXPORT에 생깁니다).
 
-| 위치 | 쓸 수 있는 기기 | 언제 |
+**2. 이 컴퓨터의 Supernote 폴더** (데스크톱)
+**자동으로 찾기**를 누르면, 고른 서비스가 보통 쓰는 위치(`~/Dropbox`, `~/Library/CloudStorage/GoogleDrive-…`, `OneDrive…`, Supernote Partner 앱의 동기화 폴더 등)에서 Note·EXPORT·Document가 들어 있는 폴더를 찾아 채워 줍니다. 여러 개면 목록에서 고르고, 경로를 직접 입력하거나 골라도 됩니다.
+
+**3. iPad·휴대폰에서 받는 방법** — iPad·휴대폰은 보관소 밖 폴더를 읽을 수 없으니 하나를 고르세요.
+
+| 선택 | 동작 | 이럴 때 |
 |---|---|---|
-| **보관소 안** | 모든 기기 | Supernote 파일을 보관소 안 폴더(예: `Supernote/`)에 넣어 둘 때 |
-| **보관소 밖** | 데스크톱 | Dropbox·Supernote Partner 등이 컴퓨터의 다른 곳에 동기화할 때 |
+| **이 컴퓨터가 보관소로 복사** | 컴퓨터가 5분마다(그리고 켤 때) 새 `.note`·`.snbak` 파일을 보관소 안 폴더(예: `Supernote`)로 복사하고, Obsidian Sync나 iCloud가 iPad로 옮깁니다. 한 방향 복사, 지우지 않음. | 자주 켜 두는 Mac·PC가 있을 때. Obsidian Sync는 설정 → 동기화 → **"그 밖의 모든 파일 형식 동기화"**를 켜세요. |
+| **iPad 단축어가 복사** | 단축어 자동화가 Obsidian을 열 때마다 파일 앱에서 최신 백업을 보관소로 복사합니다. 만드는 순서가 설정 화면에 보관소·폴더 이름까지 채워져 나옵니다. | 컴퓨터 없이. Dropbox, Google Drive, OneDrive(파일 앱에 보이는 서비스). |
+| **가져올 때 백업 파일 고르기** | 가져올 때마다 파일 앱에서 `.snbak`을 고릅니다. **고른 백업을 보관소에 남기기**를 켜 두면 `Supernote/EXPORT`에도 저장돼 다음부터 자동으로 찾습니다. | 가끔 가져올 때. |
+| **이미 보관소 안에 있음** | Supernote 파일이 보관소 안 폴더로 바로 동기화됩니다. | 보관소가 동기화 서비스 안에 있을 때. |
 
-사용하는 기기에 따라 아래 중 하나를 따라 하세요.
-
-### A. Mac(또는 Windows)에서만 쓸 때
-1. 위치: **보관소 밖**
-2. 보관소 밖 폴더: Supernote가 동기화되는 폴더를 지정합니다. 경로를 입력하면 폴더 목록이 자동으로 뜹니다.
-   - Dropbox 연동: 예) `~/Dropbox/Supernote` (기기 설정에서 Dropbox 동기화를 켠 경우)
-   - Supernote Partner 앱: Partner 앱에서 정한 동기화 폴더
-   - USB/Browse & Access로 직접 복사한 폴더도 됩니다.
-
-### B. Mac과 iPad를 함께 쓸 때 (추천)
-보관소는 Obsidian Sync나 iCloud로 두 기기에 동기화되고 있어야 합니다.
-
-**Mac에서**
-1. 위치: **보관소 밖**, 보관소 밖 폴더: A와 같이 지정
-2. 보관소 안 폴더: 예) `Supernote`
-3. **보관소 안 폴더로 복사 (iPad·휴대폰용)** 켜기
-   - Mac의 SuperLink가 5분마다 새로 생기거나 바뀐 `.note`·`.snbak`을 보관소 안 폴더로 복사합니다. 한 방향 복사이며 아무것도 지우지 않습니다.
-   - "지금 복사" 버튼이나 명령어 **"Supernote 폴더를 보관소로 복사"**로 바로 복사할 수도 있습니다.
-4. Obsidian Sync를 쓴다면 설정 → 동기화 → **"기타 모든 파일 유형 동기화"**를 켜야 `.note`·`.snbak` 파일이 iPad로 넘어갑니다. (iCloud 보관소는 따로 할 것이 없습니다.)
-
-**iPad에서**
-- 플러그인 설정이 Mac과 함께 동기화된다면(iCloud 보관소, 또는 Obsidian Sync에서 플러그인 설정 동기화를 켠 경우) 따로 할 일은 없습니다. iPad는 보관소 밖 폴더를 읽을 수 없어 자동으로 **보관소 안 폴더**(`Supernote`)를 씁니다.
-- 설정이 동기화되지 않는다면 iPad에서 위치를 **보관소 안**, 폴더를 `Supernote`로 지정하세요.
-
-### C. iPad(또는 휴대폰)만 쓸 때
-1. 위치: **보관소 안**, 폴더: 예) `Supernote`
-2. Supernote 파일을 그 폴더에 넣습니다. 예를 들어 파일 앱에서 Supernote Cloud·Dropbox의 파일을 보관소의 `Supernote` 폴더로 복사합니다.
-3. Highlight 백업은 이 폴더에 넣어도 되고, 가져올 때 파일 앱에서 직접 골라도 됩니다.
+**보관소 안 폴더**(기본 `Supernote`)는 iPad·휴대폰용 복사본과 백업이 들어가는 곳이고, 모든 기기에서 씁니다.
 
 ---
 
@@ -175,6 +156,8 @@ SuperLink는 **Supernote 폴더** 하나를 기준으로 움직입니다. Supern
 | 보관소 안 Supernote 폴더 | ✓ | ✓ |
 | 보관소 밖 Supernote 폴더 | ✓ | — (보관소 안 폴더를 대신 씀) |
 | 보관소로 복사(미러링) | ✓ | — |
+| 동기화 폴더 자동으로 찾기 | ✓ | — |
+| iPad 단축어 / 고른 백업을 보관소에 남기기 | — | ✓ |
 | 백업 가져오기 (찾은 백업 / 파일 선택) | ✓ | ✓ |
 | 손글씨 인식: Apple | Mac만 | — |
 | 손글씨 인식: Claude API | ✓ | ✓ |
@@ -184,7 +167,7 @@ SuperLink는 **Supernote 폴더** 하나를 기준으로 움직입니다. Supern
 
 ## SuperLink가 접근하는 것
 SuperLink는 사용자가 켠 기능에서만, 그리고 데스크톱에서만 보관소 밖에 접근합니다.
-- **보관소 밖 파일** (Node.js `fs`): "보관소 밖"으로 지정한 Supernote 폴더에서 `.note`, `.snbak`, EPUB 파일을 읽고, 복사(미러링)를 켜면 보관소로 복사합니다. 그 폴더의 파일을 지우거나 고치지 않습니다.
+- **보관소 밖 파일** (Node.js `fs`): "이 컴퓨터의 Supernote 폴더"에서 `.note`, `.snbak`, EPUB 파일을 읽고("자동으로 찾기"를 누르면 동기화 서비스의 보통 위치에서 그 폴더를 찾습니다), "이 컴퓨터가 보관소로 복사"를 고르면 보관소로 복사합니다. 그 폴더의 파일을 지우거나 고치지 않습니다.
 - **시스템 명령 실행** (`child_process`): 손글씨 메모의 **Apple 텍스트 인식**에만 씁니다. macOS에 들어 있는 `/usr/bin/osascript`로 Vision 프레임워크를 부르는 작은 스크립트를 실행합니다. 이미지만 저장하거나 Claude API를 고르면 쓰지 않습니다.
 - **네트워크**: 손글씨 인식에 Claude API를 고르고 직접 API 키를 넣었을 때만 `api.anthropic.com`에 연결합니다.
 - **클립보드**: 뷰어에서 복사 버튼을 눌렀을 때만 씁니다.
